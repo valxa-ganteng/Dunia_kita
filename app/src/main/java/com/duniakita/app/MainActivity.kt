@@ -1250,6 +1250,8 @@ private fun MapScreen(
 ) {
     val context = LocalContext.current
     val deviceStatus = rememberDeviceStatus(context)
+    var mapView by remember { mutableStateOf<WebView?>(null) }
+
     Column(modifier.fillMaxSize().background(Canvas).padding(top = 10.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
@@ -1289,20 +1291,30 @@ private fun MapScreen(
                 .clip(RoundedCornerShape(22.dp)),
             factory = { viewContext ->
                 WebView(viewContext).apply {
+                    mapView = this
                     setBackgroundColor(android.graphics.Color.rgb(246, 245, 242))
                     settings.apply {
                         javaScriptEnabled = true
                         domStorageEnabled = true
+                        databaseEnabled = true
                         loadsImagesAutomatically = true
+                        blockNetworkImage = false
                         useWideViewPort = true
                         loadWithOverviewMode = true
                         setSupportZoom(true)
                         builtInZoomControls = true
                         displayZoomControls = false
                         cacheMode = WebSettings.LOAD_DEFAULT
+                        mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     }
                     webChromeClient = WebChromeClient()
                     webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView, url: String) {
+                            super.onPageFinished(view, url)
+                            view.postDelayed({
+                                view.evaluateJavascript("if(window.dkMap){window.dkMap.invalidateSize(true);}", null)
+                            }, 450)
+                        }
                         override fun onReceivedError(
                             view: WebView,
                             request: android.webkit.WebResourceRequest,
@@ -1311,7 +1323,7 @@ private fun MapScreen(
                             super.onReceivedError(view, request, error)
                             if (request.isForMainFrame) {
                                 view.loadDataWithBaseURL(
-                                    "https://maps.google.com/",
+                                    "https://www.openstreetmap.org/",
                                     """
                                     <!doctype html><html lang="id"><head>
                                     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1323,55 +1335,100 @@ private fun MapScreen(
                                       background:#202124;color:white;text-decoration:none}
                                     </style></head><body><div>
                                       <strong>Peta tidak dapat terhubung</strong>
-                                      <p>Periksa koneksi internet, lalu coba buka peta lagi.</p>
-                                      <a href="https://www.google.com/maps">Buka Google Maps</a>
+                                      <p>Periksa koneksi internet, lalu coba muat ulang tab Peta.</p>
+                                      <a href="https://www.openstreetmap.org/">Buka peta di browser</a>
                                     </div></body></html>
                                     """.trimIndent(),
-                                    "text/html",
-                                    "UTF-8",
-                                    null
+                                    "text/html", "UTF-8", null
                                 )
                             }
                         }
                     }
-                }
-            },
-            update = { webView ->
-                val latitude = location?.latitude ?: -2.5
-                val longitude = location?.longitude ?: 118.0
-                val zoom = if (location == null) 5 else 15
-                val targetUrl = "https://maps.google.com/maps?q=$latitude,$longitude&z=$zoom&output=embed"
-                if (webView.tag != targetUrl) {
-                    webView.tag = targetUrl
-                    // Google Maps Embed must be embedded in an iframe, not loaded as the WebView top-level URL.
-                    val html = """
+                    loadDataWithBaseURL(
+                        "https://www.openstreetmap.org/",
+                        """
                         <!doctype html>
                         <html lang="id">
                         <head>
-                          <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+                          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+                          <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+                                onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';">
                           <style>
-                            html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#f6f5f2; }
-                            iframe { display:block; width:100%; height:100%; border:0; }
+                            *{box-sizing:border-box}
+                            html,body,#map{height:100%;width:100%;margin:0;padding:0;background:#f6f5f2}
+                            body{overflow:hidden;font-family:Arial,sans-serif}
+                            .leaflet-control-attribution{font-size:9px}
+                            #map-state{position:absolute;z-index:1000;left:16px;right:16px;bottom:18px;
+                              display:none;padding:12px 14px;border:1px solid #e5e3de;border-radius:14px;
+                              background:rgba(255,255,255,.97);color:#202124;font-size:11px;line-height:16px;
+                              box-shadow:0 5px 22px rgba(0,0,0,.10)}
+                            #map-state.show{display:block}
                           </style>
                         </head>
                         <body>
-                          <iframe
-                            title="Peta Google Maps Dunia Kita"
-                            src="$targetUrl"
-                            width="100%"
-                            height="100%"
-                            style="border:0"
-                            loading="eager"
-                            allowfullscreen>
-                          </iframe>
+                          <div id="map"></div>
+                          <div id="map-state" class="show">Memuat peta…</div>
+                          <script>
+                            const stateBox=document.getElementById('map-state');
+                            let mapLoadTimeout=setTimeout(()=>{
+                              if(!window.dkTilesReady) showMapError('Peta belum berhasil dimuat. Periksa koneksi internet lalu coba lagi.');
+                            },20000);
+                            function showMapError(message){stateBox.textContent=message;stateBox.classList.add('show');}
+                            function finishMapLoad(){
+                              window.dkTilesReady=true;
+                              clearTimeout(mapLoadTimeout);
+                              stateBox.classList.remove('show');
+                            }
+                            function bootMap(){
+                              if(!window.L){showMapError('Komponen peta gagal dimuat dari jaringan.');return;}
+                              try{
+                                window.dkMap=L.map('map',{zoomControl:true,preferCanvas:true}).setView([-2.5,118],5);
+                                const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+                                  maxZoom:19,attribution:'&copy; OpenStreetMap contributors'
+                                });
+                                tiles.on('tileload',finishMapLoad);
+                                tiles.on('tileerror',()=>{if(!window.dkTilesReady)showMapError('Peta belum terhubung. Periksa jaringan internet.');});
+                                tiles.addTo(window.dkMap);
+                                window.dkSetUserLocation=function(lat,lon){
+                                  const point=[lat,lon];
+                                  if(window.dkUserMarker){window.dkUserMarker.setLatLng(point);}
+                                  else{
+                                    window.dkUserMarker=L.marker(point).addTo(window.dkMap)
+                                      .bindPopup('<b>Lokasi saya</b>');
+                                  }
+                                  window.dkMap.setView(point,15);
+                                };
+                                if(window.dkPendingLocation)window.dkSetUserLocation(window.dkPendingLocation[0],window.dkPendingLocation[1]);
+                                setTimeout(()=>window.dkMap.invalidateSize(true),350);
+                                window.addEventListener('resize',()=>window.dkMap.invalidateSize(true));
+                              }catch(e){showMapError('Peta mengalami kendala saat dibuka.');}
+                            }
+                            const leafletScript=document.createElement('script');
+                            leafletScript.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+                            leafletScript.onload=bootMap;
+                            leafletScript.onerror=()=>{
+                              const fallback=document.createElement('script');
+                              fallback.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+                              fallback.onload=bootMap;
+                              fallback.onerror=()=>showMapError('Layanan komponen peta tidak dapat diakses dari jaringan ini.');
+                              document.head.appendChild(fallback);
+                            };
+                            document.head.appendChild(leafletScript);
+                          </script>
                         </body>
                         </html>
-                    """.trimIndent()
-                    webView.loadDataWithBaseURL(
-                        "https://maps.google.com/",
-                        html,
-                        "text/html",
-                        "UTF-8",
+                        """.trimIndent(),
+                        "text/html", "UTF-8", null
+                    )
+                }
+            },
+            update = { webView ->
+                location?.let { current ->
+                    val latitude = current.latitude
+                    val longitude = current.longitude
+                    webView.evaluateJavascript(
+                        "window.dkPendingLocation=[$latitude,$longitude];" +
+                            "if(window.dkSetUserLocation){window.dkSetUserLocation($latitude,$longitude);}",
                         null
                     )
                 }
@@ -1379,6 +1436,7 @@ private fun MapScreen(
         )
     }
 }
+
 @Composable
 private fun MoreScreen(
     modifier: Modifier = Modifier,
