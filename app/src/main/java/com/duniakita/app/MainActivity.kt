@@ -32,6 +32,23 @@ import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.foundation.Image
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,6 +71,70 @@ private val Canvas = Color(0xFFF6F5F2)
 private val SoftGray = Color(0xFFEAE9E5)
 private val White = Color(0xFFFFFFFF)
 private val Line = Color(0xFFE5E3DE)
+
+private data class MemoryEntry(
+    val uri: String,
+    val story: String,
+    val date: String
+)
+
+private const val MEMORY_PREFS = "dunia_kita_memories"
+private const val MEMORY_KEY = "saved_items"
+
+private fun currentMemoryDate(): String =
+    SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date())
+
+private fun loadSavedMemories(context: Context): List<MemoryEntry> {
+    return try {
+        val raw = context.getSharedPreferences(MEMORY_PREFS, Context.MODE_PRIVATE)
+            .getString(MEMORY_KEY, "[]") ?: "[]"
+        val array = JSONArray(raw)
+        List(array.length()) { index ->
+            val item = array.getJSONObject(index)
+            MemoryEntry(
+                uri = item.optString("uri"),
+                story = item.optString("story"),
+                date = item.optString("date")
+            )
+        }.filter { it.uri.isNotBlank() }
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+private fun persistMemories(context: Context, items: List<MemoryEntry>) {
+    val array = JSONArray()
+    items.forEach { item ->
+        array.put(
+            JSONObject()
+                .put("uri", item.uri)
+                .put("story", item.story)
+                .put("date", item.date)
+        )
+    }
+    context.getSharedPreferences(MEMORY_PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putString(MEMORY_KEY, array.toString())
+        .apply()
+}
+
+private fun decodeMemoryPreview(context: Context, uriText: String): Bitmap? {
+    return try {
+        val uri = Uri.parse(uriText)
+        val resolver = context.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / sample > 640 || bounds.outHeight / sample > 640) {
+            sample *= 2
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    } catch (_: Exception) {
+        null
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -120,6 +201,24 @@ private fun DuniaKitaApp() {
     val context = LocalContext.current
     var deviceLocation by remember { mutableStateOf<Location?>(null) }
     var locationMessage by rememberSaveable { mutableStateOf("Lokasi belum diaktifkan.") }
+    var savedMemories by remember { mutableStateOf(loadSavedMemories(context)) }
+    var draftPhotoUris by remember { mutableStateOf<List<String>>(emptyList()) }
+    var memoryStory by rememberSaveable { mutableStateOf("") }
+    var memoryDate by rememberSaveable { mutableStateOf(currentMemoryDate()) }
+    val memoryPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(4)
+    ) { selected ->
+        draftPhotoUris = selected.take(4).map { uri ->
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                // Some photo picker implementations manage URI access internally.
+            }
+            uri.toString()
+        }
+    }
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
@@ -236,7 +335,37 @@ private fun DuniaKitaApp() {
                             }
                         }
                     )
-                    3 -> SimpleScreen("Kenangan", "Simpan foto dan cerita yang ingin kamu ingat.", Icons.Outlined.PhotoLibrary, Modifier.padding(padding))
+                    3 -> MemoriesScreen(
+                        modifier = Modifier.padding(padding),
+                        draftUris = draftPhotoUris,
+                        savedItems = savedMemories,
+                        story = memoryStory,
+                        date = memoryDate,
+                        onStoryChange = { memoryStory = it },
+                        onDateChange = { memoryDate = it },
+                        onChoosePhotos = {
+                            memoryPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        onRemoveDraft = { uri -> draftPhotoUris = draftPhotoUris.filterNot { it == uri } },
+                        onSave = {
+                            val newItems = draftPhotoUris.map { uri ->
+                                MemoryEntry(uri, memoryStory.trim(), memoryDate.trim().ifBlank { currentMemoryDate() })
+                            }
+                            if (newItems.isNotEmpty()) {
+                                savedMemories = newItems + savedMemories
+                                persistMemories(context, savedMemories)
+                                draftPhotoUris = emptyList()
+                                memoryStory = ""
+                                memoryDate = currentMemoryDate()
+                            }
+                        },
+                        onDeleteSaved = { item ->
+                            savedMemories = savedMemories.filterNot { it == item }
+                            persistMemories(context, savedMemories)
+                        }
+                    )
                     else -> MoreScreen(Modifier.padding(padding))
                 }
             }
@@ -667,51 +796,255 @@ private fun FeatureCard(title: String, subtitle: String, icon: ImageVector, colo
 }
 
 @Composable
-private fun SimpleScreen(title: String, description: String, icon: ImageVector, modifier: Modifier = Modifier) {
+private fun MemoriesScreen(
+    modifier: Modifier = Modifier,
+    draftUris: List<String>,
+    savedItems: List<MemoryEntry>,
+    story: String,
+    date: String,
+    onStoryChange: (String) -> Unit,
+    onDateChange: (String) -> Unit,
+    onChoosePhotos: () -> Unit,
+    onRemoveDraft: (String) -> Unit,
+    onSave: () -> Unit,
+    onDeleteSaved: (MemoryEntry) -> Unit
+) {
+    val previewItems = if (draftUris.isNotEmpty()) {
+        draftUris.take(4).map { MemoryEntry(it, story, date) }
+    } else {
+        savedItems.take(4)
+    }
+    val hasDraft = draftUris.isNotEmpty()
+
     Column(
-        modifier.fillMaxSize().background(Canvas).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier.fillMaxSize().background(Canvas).padding(horizontal = 15.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Text("KOLEKSI PRIBADI", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Text(title, fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Text(description, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-        Spacer(Modifier.weight(1f))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(23.dp),
-            colors = CardDefaults.cardColors(containerColor = White),
-            border = BorderStroke(1.dp, Line)
-        ) {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    Modifier.size(58.dp).clip(RoundedCornerShape(19.dp)).background(SoftGray),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(27.dp))
-                }
-                Spacer(Modifier.height(13.dp))
-                Text("Belum ada kenangan", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("KOLEKSI PRIBADI", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("Kenangan", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            }
+            Surface(color = White, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Line)) {
                 Text(
-                    "Album foto dan cerita privat sedang disiapkan. Belum ada data yang disimpan di versi ini.",
-                    color = Muted, fontSize = 11.sp, lineHeight = 16.sp
+                    "${savedItems.size} tersimpan",
+                    Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    color = Muted,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
-                Spacer(Modifier.height(13.dp))
-                Surface(shape = RoundedCornerShape(50), color = SoftGray) {
-                    Text("SEGERA HADIR", Modifier.padding(horizontal = 14.dp, vertical = 8.dp), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Ink)
+            }
+        }
+
+        OutlinedTextField(
+            value = story,
+            onValueChange = onStoryChange,
+            modifier = Modifier.fillMaxWidth().height(58.dp),
+            singleLine = true,
+            placeholder = { Text("Tulis cerita singkat…", fontSize = 12.sp) },
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Ink,
+                unfocusedBorderColor = Line,
+                cursorColor = Ink
+            ),
+            textStyle = LocalTextStyle.current.copy(fontSize = 12.sp)
+        )
+
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = date,
+                onValueChange = onDateChange,
+                modifier = Modifier.weight(1f).height(54.dp),
+                singleLine = true,
+                label = { Text("Tanggal", fontSize = 10.sp) },
+                shape = RoundedCornerShape(13.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Ink,
+                    unfocusedBorderColor = Line,
+                    cursorColor = Ink
+                ),
+                textStyle = LocalTextStyle.current.copy(fontSize = 11.sp)
+            )
+            OutlinedButton(
+                onClick = onChoosePhotos,
+                modifier = Modifier.height(52.dp),
+                shape = RoundedCornerShape(13.dp),
+                contentPadding = PaddingValues(horizontal = 11.dp),
+                border = BorderStroke(1.dp, Line)
+            ) {
+                Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Ink, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (hasDraft) "${draftUris.size}/4 foto" else "Pilih foto", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        Button(
+            onClick = onSave,
+            enabled = hasDraft,
+            modifier = Modifier.fillMaxWidth().height(43.dp),
+            shape = RoundedCornerShape(13.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Ink,
+                disabledContainerColor = SoftGray,
+                disabledContentColor = Muted
+            )
+        ) {
+            Text(if (hasDraft) "Simpan kenangan" else "Pilih foto untuk mulai", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (hasDraft) "PRATINJAU FOTO" else "TERBARU",
+                color = Muted,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp
+            )
+            Spacer(Modifier.weight(1f))
+            if (hasDraft) {
+                Text("Belum disimpan", color = Muted, fontSize = 9.sp)
+            } else if (savedItems.isNotEmpty()) {
+                Text("Pilih foto untuk album baru", color = Muted, fontSize = 9.sp)
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            repeat(2) { rowIndex ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    repeat(2) { columnIndex ->
+                        val index = rowIndex * 2 + columnIndex
+                        if (index < previewItems.size) {
+                            val item = previewItems[index]
+                            MemoryPhotoCard(
+                                item = item,
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                onDelete = {
+                                    if (hasDraft) onRemoveDraft(item.uri) else onDeleteSaved(item)
+                                }
+                            )
+                        } else {
+                            MemoryEmptySlot(
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                title = if (previewItems.isEmpty()) "Ruang foto" else "Tambah foto",
+                                subtitle = if (previewItems.isEmpty()) "Pilih hingga 4 foto" else "Slot kosong"
+                            )
+                        }
+                    }
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
-        Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFFEDEBE7)) {
-            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Lock, contentDescription = null, tint = Ink, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(9.dp))
-                Text("Album dirancang privat, bukan galeri publik.", color = Ink, fontSize = 10.sp)
+
+        Text(
+            "Foto dan cerita disimpan di perangkat ini.",
+            modifier = Modifier.fillMaxWidth(),
+            color = Muted,
+            fontSize = 9.sp,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun MemoryPhotoCard(
+    item: MemoryEntry,
+    modifier: Modifier = Modifier,
+    onDelete: () -> Unit
+) {
+    val context = LocalContext.current
+    var bitmap by remember(item.uri) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(item.uri) {
+        bitmap = withContext(Dispatchers.IO) {
+            decodeMemoryPreview(context, item.uri)
+        }
+    }
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = SoftGray),
+        border = BorderStroke(1.dp, Line)
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap!!.asImageBitmap(),
+                    contentDescription = "Foto kenangan",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Box(
+                    Modifier.fillMaxSize().background(SoftGray),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, tint = Muted, modifier = Modifier.size(25.dp))
+                }
+            }
+            Box(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                    .background(Color(0xB8202124)).padding(horizontal = 9.dp, vertical = 7.dp)
+            ) {
+                Column {
+                    Text(
+                        item.date.ifBlank { "Tanpa tanggal" },
+                        color = White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                    if (item.story.isNotBlank()) {
+                        Text(
+                            item.story,
+                            color = Color(0xFFEAE9E5),
+                            fontSize = 9.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).size(31.dp)
+                    .clip(CircleShape).background(Color(0xB8202124))
+            ) {
+                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus foto", tint = White, modifier = Modifier.size(17.dp))
             }
         }
     }
 }
+
+@Composable
+private fun MemoryEmptySlot(
+    modifier: Modifier = Modifier,
+    title: String,
+    subtitle: String
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(17.dp),
+        colors = CardDefaults.cardColors(containerColor = White),
+        border = BorderStroke(1.dp, Line)
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(8.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, tint = Muted, modifier = Modifier.size(21.dp))
+            Spacer(Modifier.height(5.dp))
+            Text(title, color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = Muted, fontSize = 9.sp)
+        }
+    }
+}
+
