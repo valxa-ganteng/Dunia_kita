@@ -1,14 +1,22 @@
 package com.duniakita.app
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,6 +28,7 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -33,6 +42,7 @@ import android.webkit.WebViewClient
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -53,6 +63,53 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@Suppress("MissingPermission")
+private fun loadDeviceLocation(context: Context, onResult: (Location?) -> Unit) {
+    val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    val providers = listOf(
+        LocationManager.NETWORK_PROVIDER,
+        LocationManager.GPS_PROVIDER
+    ).filter { provider ->
+        try { manager.isProviderEnabled(provider) } catch (_: Exception) { false }
+    }
+
+    if (providers.isEmpty()) {
+        onResult(null)
+        return
+    }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        var pending = providers.size
+        var bestLocation: Location? = null
+        providers.forEach { provider ->
+            try {
+                manager.getCurrentLocation(
+                    provider,
+                    null,
+                    ContextCompat.getMainExecutor(context)
+                ) { found ->
+                    if (found != null && (bestLocation == null || found.accuracy < bestLocation!!.accuracy)) {
+                        bestLocation = found
+                    }
+                    pending -= 1
+                    if (pending == 0) onResult(bestLocation)
+                }
+            } catch (_: SecurityException) {
+                pending -= 1
+                if (pending == 0) onResult(bestLocation)
+            } catch (_: IllegalArgumentException) {
+                pending -= 1
+                if (pending == 0) onResult(bestLocation)
+            }
+        }
+    } else {
+        val lastKnown = providers.mapNotNull { provider ->
+            try { manager.getLastKnownLocation(provider) } catch (_: SecurityException) { null }
+        }.maxByOrNull { it.time }
+        onResult(lastKnown)
+    }
+}
+
 @Composable
 private fun DuniaKitaApp() {
     var displayName by rememberSaveable { mutableStateOf("") }
@@ -62,6 +119,27 @@ private fun DuniaKitaApp() {
     var joinCode by rememberSaveable { mutableStateOf("") }
     var roomMessage by rememberSaveable { mutableStateOf("Belum ada ruang yang terhubung.") }
     val context = LocalContext.current
+    var deviceLocation by remember { mutableStateOf<Location?>(null) }
+    var locationMessage by rememberSaveable { mutableStateOf("Lokasi belum diaktifkan.") }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            locationMessage = "Sedang mencari lokasi perangkat…"
+            loadDeviceLocation(context) { found ->
+                deviceLocation = found
+                locationMessage = if (found != null) {
+                    "Lokasi perangkat tampil di peta ini saja."
+                } else {
+                    "Lokasi belum ditemukan. Aktifkan GPS dan coba lagi."
+                }
+            }
+        } else {
+            locationMessage = "Izin lokasi tidak diberikan. Peta tetap bisa digunakan."
+        }
+    }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     LaunchedEffect(Unit) { updateInfo = UpdateManager.checkForUpdate(context) }
 
@@ -110,7 +188,37 @@ private fun DuniaKitaApp() {
             ) { padding ->
                 when (selectedTab) {
                     0 -> HomeScreen(displayName, roomMessage, Modifier.padding(padding))
-                    1 -> MapScreen(Modifier.padding(padding))
+                    1 -> MapScreen(
+                        modifier = Modifier.padding(padding),
+                        location = deviceLocation,
+                        locationMessage = locationMessage,
+                        onRequestLocation = {
+                            val fineGranted = ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.ACCESS_FINE_LOCATION
+                            ) == PackageManager.PERMISSION_GRANTED
+                            val coarseGranted = ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.ACCESS_COARSE_LOCATION
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (fineGranted || coarseGranted) {
+                                locationMessage = "Sedang mencari lokasi perangkat…"
+                                loadDeviceLocation(context) { found ->
+                                    deviceLocation = found
+                                    locationMessage = if (found != null) {
+                                        "Lokasi perangkat tampil di peta ini saja."
+                                    } else {
+                                        "Lokasi belum ditemukan. Aktifkan GPS dan coba lagi."
+                                    }
+                                }
+                            } else {
+                                locationPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
+                            }
+                        }
+                    )
                     2 -> PairScreen(
                         modifier = Modifier.padding(padding),
                         inviteCode = inviteCode,
@@ -149,20 +257,44 @@ private fun DuniaKitaApp() {
 }
 
 @Composable
-private fun MapScreen(modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().background(Canvas)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp)) {
-            Text("PETA BERSAMA", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
-            Spacer(Modifier.height(6.dp))
-            Text("Jelajahi dunia.", color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(5.dp))
-            Text("Peta OpenStreetMap · lokasi perangkat tidak dibagikan.", color = Muted, fontSize = 12.sp)
+private fun MapScreen(
+    modifier: Modifier = Modifier,
+    location: Location?,
+    locationMessage: String,
+    onRequestLocation: () -> Unit
+) {
+    Column(modifier.fillMaxSize().background(Canvas).padding(top = 10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("PETA BERSAMA", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("Jelajahi dunia.", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+                onClick = onRequestLocation,
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                border = BorderStroke(1.dp, Line)
+            ) {
+                Icon(Icons.Outlined.MyLocation, contentDescription = null, modifier = Modifier.size(17.dp), tint = Ink)
+                Spacer(Modifier.width(6.dp))
+                Text("Lokasi saya", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
+        Text(
+            locationMessage,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+            color = Muted,
+            fontSize = 10.sp,
+            maxLines = 1
+        )
         AndroidView(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp)
                 .clip(RoundedCornerShape(22.dp)),
             factory = { context ->
                 WebView(context).apply {
@@ -200,9 +332,9 @@ private fun MapScreen(modifier: Modifier = Modifier) {
                             html,body,#map{height:100%;width:100%;margin:0;padding:0;background:#f2f1ed}
                             body{overflow:hidden;font-family:Arial,sans-serif}
                             .leaflet-control-attribution{font-size:9px}
-                            #map-state{position:absolute;z-index:1000;left:18px;right:18px;bottom:22px;
-                              display:none;padding:13px 15px;border:1px solid #e5e3de;border-radius:15px;
-                              background:rgba(255,255,255,.96);color:#202124;font-size:12px;line-height:18px;
+                            #map-state{position:absolute;z-index:1000;left:16px;right:16px;bottom:18px;
+                              display:none;padding:12px 14px;border:1px solid #e5e3de;border-radius:14px;
+                              background:rgba(255,255,255,.97);color:#202124;font-size:11px;line-height:16px;
                               box-shadow:0 5px 22px rgba(0,0,0,.10)}
                             #map-state.show{display:block}
                           </style>
@@ -213,7 +345,7 @@ private fun MapScreen(modifier: Modifier = Modifier) {
                           <script>
                             const stateBox=document.getElementById('map-state');
                             function showMapError(message){
-                              stateBox.textContent=message || 'Peta belum dapat dimuat. Periksa koneksi internet lalu buka kembali halaman ini.';
+                              stateBox.textContent=message;
                               stateBox.classList.add('show');
                             }
                             const mapLoadTimeout=setTimeout(()=>{
@@ -235,15 +367,21 @@ private fun MapScreen(modifier: Modifier = Modifier) {
                                 });
                                 tiles.on('tileerror',()=>{
                                   if(!window.dkTilesReady){
-                                    showMapError('Koneksi peta terganggu. Coba periksa internet lalu buka kembali tab Peta.');
+                                    showMapError('Koneksi peta terganggu. Periksa internet lalu coba lagi.');
                                   }
                                 });
                                 tiles.addTo(window.dkMap);
+                                window.dkSetUserLocation=function(lat,lon){
+                                  const point=[lat,lon];
+                                  if(window.dkUserMarker){window.dkUserMarker.setLatLng(point);}
+                                  else{window.dkUserMarker=L.marker(point).addTo(window.dkMap).bindPopup('Lokasi perangkat ini');}
+                                  window.dkMap.setView(point,15);
+                                };
                                 setTimeout(()=>window.dkMap.invalidateSize(),250);
                                 window.addEventListener('resize',()=>window.dkMap.invalidateSize());
                               }catch(error){
                                 clearTimeout(mapLoadTimeout);
-                                showMapError('Peta mengalami kendala saat dibuka. Coba kembali setelah koneksi stabil.');
+                                showMapError('Peta mengalami kendala. Coba kembali setelah koneksi stabil.');
                               }
                             }else{
                               clearTimeout(mapLoadTimeout);
@@ -258,6 +396,16 @@ private fun MapScreen(modifier: Modifier = Modifier) {
                         null
                     )
                 }
+            },
+            update = { webView ->
+                location?.let { current ->
+                    val latitude = current.latitude
+                    val longitude = current.longitude
+                    webView.evaluateJavascript(
+                        "if(window.dkSetUserLocation){window.dkSetUserLocation($latitude,$longitude);}",
+                        null
+                    )
+                }
             }
         )
     }
@@ -265,17 +413,30 @@ private fun MapScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun MoreScreen(modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxSize().background(Canvas).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
+        modifier.fillMaxSize().background(Canvas).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("LAINNYA", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
-        Text("Ruang kalian.", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text("Fitur tambahan dikumpulkan di sini supaya navigasi utama tetap sederhana.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-        FeatureCard("Teman kecil", "Rawat hewan virtual bersama", Icons.Outlined.Pets, SoftGray, Modifier.fillMaxWidth())
-        FeatureCard("Tanggal spesial", "Simpan hari penting kalian", Icons.Outlined.CalendarMonth, Color(0xFFEDEBE7), Modifier.fillMaxWidth())
+        Text("LAINNYA", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        Text("Ruang kalian.", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("Fitur tambahan dirancang ringkas supaya semua menu terlihat sekaligus.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FeatureCard("Teman kecil", "Segera hadir", Icons.Outlined.Pets, SoftGray, Modifier.weight(1f))
+            FeatureCard("Tanggal spesial", "Segera hadir", Icons.Outlined.CalendarMonth, Color(0xFFEDEBE7), Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FeatureCard("Kenangan", "Album privat", Icons.Outlined.PhotoLibrary, Color(0xFFEDEBE7), Modifier.weight(1f))
+            FeatureCard("Ruang", "Undangan demo", Icons.Outlined.GroupAdd, SoftGray, Modifier.weight(1f))
+        }
+        Spacer(Modifier.weight(1f))
+        Surface(color = White, shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Line)) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Lock, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Text("Privasi: lokasi hanya tampil di perangkat ini saat diminta.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            }
+        }
     }
 }
-
 @Composable
 private fun WelcomeScreen(name: String, onNameChange: (String) -> Unit, onContinue: () -> Unit) {
     Column(
@@ -350,54 +511,44 @@ private fun WelcomeScreen(name: String, onNameChange: (String) -> Unit, onContin
 
 @Composable
 private fun HomeScreen(name: String, roomMessage: String, modifier: Modifier = Modifier) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    Column(
+        modifier = modifier.fillMaxSize().background(Canvas).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("RUANG PERSONAL", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
-                    Text("Halo, $name", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
-                }
-                ConnectionMark(Modifier.size(44.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("RUANG PERSONAL", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+                Text("Halo, $name", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
+            }
+            ConnectionMark(Modifier.size(40.dp))
+        }
+        Card(shape = RoundedCornerShape(23.dp), colors = CardDefaults.cardColors(containerColor = Ink)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                Text("DUNIA KITA  /  01", color = Color(0xFFB9BAB8), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                Spacer(Modifier.height(9.dp))
+                Text("Hal kecil yang berarti besar.", color = White, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text("Ruang ringkas untuk momen dan cerita kalian.", color = Color(0xFFD5D5D2), fontSize = 11.sp)
             }
         }
-        item {
-            Card(shape = RoundedCornerShape(25.dp), colors = CardDefaults.cardColors(containerColor = Ink)) {
-                Column(Modifier.fillMaxWidth().padding(21.dp)) {
-                    Text("DUNIA KITA  /  01", color = Color(0xFFB9BAB8), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                    Spacer(Modifier.height(12.dp))
-                    Text("Hal kecil yang\nberarti besar.", color = White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(10.dp))
-                    Text("Tempat untuk menyimpan momen dan merawat cerita kalian.", color = Color(0xFFD5D5D2), fontSize = 12.sp, lineHeight = 18.sp)
-                }
-            }
+        Text("AKSES CEPAT", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Muted, letterSpacing = 1.4.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FeatureCard("Kenangan", "Foto & cerita", Icons.Outlined.PhotoLibrary, SoftGray, Modifier.weight(1f))
+            FeatureCard("Teman kecil", "Segera hadir", Icons.Outlined.Pets, Color(0xFFEDEBE7), Modifier.weight(1f))
         }
-        item {
-            Text("Aktivitas kalian", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                FeatureCard("Kenangan", "Foto & cerita", Icons.Outlined.PhotoLibrary, SoftGray, Modifier.weight(1f))
-                FeatureCard("Teman kecil", "Rawat bersama", Icons.Outlined.Pets, Color(0xFFEDEBE7), Modifier.weight(1f))
-            }
-        }
-        item {
-            Card(shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = White), border = BorderStroke(1.dp, Line)) {
-                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Lock, contentDescription = null, tint = Ink)
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text("Status ruang", fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 13.sp)
-                        Text(roomMessage, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
-                    }
+        Spacer(Modifier.weight(1f))
+        Surface(shape = RoundedCornerShape(17.dp), color = White, border = BorderStroke(1.dp, Line)) {
+            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Lock, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text("Status ruang", fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 12.sp)
+                    Text(roomMessage, color = Muted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2)
                 }
             }
         }
     }
 }
-
 @Composable
 private fun PairScreen(
     modifier: Modifier = Modifier,
@@ -408,106 +559,88 @@ private fun PairScreen(
     onJoinCodeChange: (String) -> Unit,
     onJoin: () -> Unit
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize().background(Canvas),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 25.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(15.dp)
+    Column(
+        modifier = modifier.fillMaxSize().background(Canvas).padding(horizontal = 17.dp, vertical = 13.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        item {
-            Text("RUANG BERSAMA", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-            Spacer(Modifier.height(7.dp))
-            Text("Dua sisi,\nsatu ruang.", color = Ink, fontSize = 32.sp, lineHeight = 37.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(7.dp))
-            Text("Hubungkan ruang privat kalian lewat undangan.", color = Muted, fontSize = 13.sp)
-        }
-        item {
-            Card(shape = RoundedCornerShape(25.dp), colors = CardDefaults.cardColors(containerColor = Ink)) {
-                Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("PRIVATE CONNECTION", color = Color(0xFFBFC0BD), fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(19.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        RoomAvatar("A")
-                        Spacer(Modifier.width(12.dp))
-                        Box(Modifier.width(54.dp).height(1.dp).background(Color(0xFF77797B)))
-                        Box(Modifier.offset(x = (-27).dp).size(25.dp).clip(CircleShape).background(Color(0xFF3A3B3E)), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Link, contentDescription = null, tint = White, modifier = Modifier.size(14.dp))
-                        }
-                        Spacer(Modifier.width((-15).dp))
-                        RoomAvatar("B")
-                    }
-                    Spacer(Modifier.height(15.dp))
-                    Text("A space made for two", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(5.dp))
-                    Text("Undangan hanya dibagikan oleh pemilik ruang.", color = Color(0xFFBFC0BD), fontSize = 11.sp)
-                }
+        Text("RUANG BERSAMA", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Dua sisi, satu ruang.", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("Hubungkan ruang privat lewat undangan.", color = Muted, fontSize = 11.sp)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RoomAvatar("A")
+                Spacer(Modifier.width(5.dp))
+                Icon(Icons.Outlined.Link, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(5.dp))
+                RoomAvatar("B")
             }
         }
-        item {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = White), border = BorderStroke(1.dp, Line)) {
-                Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(SoftGray), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.GroupAdd, contentDescription = null, tint = Ink)
-                        }
-                        Spacer(Modifier.width(11.dp))
-                        Column {
-                            Text("Buat undangan", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text("Mulai ruang baru dan undang seseorang.", color = Muted, fontSize = 11.sp)
-                        }
+        Card(shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = White), border = BorderStroke(1.dp, Line)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.GroupAdd, contentDescription = null, tint = Ink, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text("Buat undangan", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Kode ini masih demo di perangkat ini.", color = Muted, fontSize = 10.sp)
                     }
-                    Spacer(Modifier.height(15.dp))
-                    Button(onClick = onCreate, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Ink)) {
-                        Text(if (inviteCode.isBlank()) "Buat kode undangan" else "Buat kode baru", fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Button(
+                        onClick = onCreate,
+                        modifier = Modifier.weight(1f).height(43.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Ink)
+                    ) {
+                        Text(if (inviteCode.isBlank()) "Buat kode" else "Kode baru", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                     if (inviteCode.isNotBlank()) {
-                        Spacer(Modifier.height(13.dp))
-                        Surface(color = Canvas, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text("KODE UNDANGAN", color = Muted, fontSize = 9.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(5.dp))
-                                Text(inviteCode, color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                                Text("Kode demo lokal · belum bisa digunakan lintas perangkat.", color = Muted, fontSize = 10.sp)
-                            }
+                        Spacer(Modifier.width(10.dp))
+                        Surface(color = Canvas, shape = RoundedCornerShape(12.dp)) {
+                            Text(inviteCode, Modifier.padding(horizontal = 12.dp, vertical = 11.dp), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         }
                     }
                 }
             }
         }
-        item {
-            Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = White), border = BorderStroke(1.dp, Line)) {
-                Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                    Text("Punya kode undangan?", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Spacer(Modifier.height(5.dp))
-                    Text("Masukkan kode yang kamu terima untuk bergabung.", color = Muted, fontSize = 11.sp)
-                    Spacer(Modifier.height(12.dp))
+        Card(shape = RoundedCornerShape(19.dp), colors = CardDefaults.cardColors(containerColor = White), border = BorderStroke(1.dp, Line)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Text("Gabung dengan kode", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = joinCode,
                         onValueChange = onJoinCodeChange,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.weight(1f),
                         singleLine = true,
-                        placeholder = { Text("DK-000000") },
-                        leadingIcon = { Icon(Icons.Outlined.Link, contentDescription = null, tint = Muted) },
-                        shape = RoundedCornerShape(14.dp),
+                        placeholder = { Text("DK-000000", fontSize = 12.sp) },
+                        shape = RoundedCornerShape(13.dp),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Ink, unfocusedBorderColor = Line, cursorColor = Ink)
                     )
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedButton(onClick = onJoin, modifier = Modifier.fillMaxWidth().height(47.dp), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, Ink)) {
-                        Text("Gabung ruang", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Button(
+                        onClick = onJoin,
+                        modifier = Modifier.height(54.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        contentPadding = PaddingValues(horizontal = 13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Ink)
+                    ) {
+                        Text("Gabung", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
-        item {
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(Icons.Outlined.Lock, contentDescription = null, tint = Muted, modifier = Modifier.size(15.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("$roomMessage\nVersi ini masih demo lokal; belum ada akun, validasi undangan, atau sinkronisasi online.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
-            }
-        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            "$roomMessage  •  Belum ada sinkronisasi online.",
+            color = Muted, fontSize = 9.sp, lineHeight = 13.sp, maxLines = 2
+        )
     }
 }
-
 @Composable
 private fun RoomAvatar(letter: String) {
     Box(Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF414246)), contentAlignment = Alignment.Center) {
@@ -537,65 +670,48 @@ private fun FeatureCard(title: String, subtitle: String, icon: ImageVector, colo
 @Composable
 private fun SimpleScreen(title: String, description: String, icon: ImageVector, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxSize().background(Canvas).padding(20.dp)
+        modifier.fillMaxSize().background(Canvas).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("KOLEKSI PRIBADI", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
-        Spacer(Modifier.height(6.dp))
-        Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Spacer(Modifier.height(5.dp))
-        Text(description, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
-        Spacer(Modifier.height(22.dp))
+        Text("KOLEKSI PRIBADI", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+        Text(title, fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text(description, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        Spacer(Modifier.weight(1f))
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(25.dp),
+            shape = RoundedCornerShape(23.dp),
             colors = CardDefaults.cardColors(containerColor = White),
             border = BorderStroke(1.dp, Line)
         ) {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 28.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
-                    Modifier.size(68.dp).clip(RoundedCornerShape(22.dp)).background(SoftGray),
+                    Modifier.size(58.dp).clip(RoundedCornerShape(19.dp)).background(SoftGray),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(31.dp))
+                    Icon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(27.dp))
                 }
-                Spacer(Modifier.height(18.dp))
-                Text("Belum ada kenangan", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(13.dp))
+                Text("Belum ada kenangan", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    "Tempat untuk foto dan cerita akan muncul di sini. Fitur menyimpan kenangan masih dalam tahap pengembangan.",
-                    color = Muted, fontSize = 12.sp, lineHeight = 18.sp
+                    "Album foto dan cerita privat sedang disiapkan. Belum ada data yang disimpan di versi ini.",
+                    color = Muted, fontSize = 11.sp, lineHeight = 16.sp
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(13.dp))
                 Surface(shape = RoundedCornerShape(50), color = SoftGray) {
-                    Text(
-                        "SEGERA HADIR",
-                        Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                        color = Ink
-                    )
+                    Text("SEGERA HADIR", Modifier.padding(horizontal = 14.dp, vertical = 8.dp), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = Ink)
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFEDEBE7))
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Outlined.Lock, contentDescription = null, tint = Ink, modifier = Modifier.size(19.dp))
-                Spacer(Modifier.width(11.dp))
-                Text(
-                    "Koleksi ini dirancang untuk menjadi ruang privat, bukan galeri publik.",
-                    color = Ink, fontSize = 11.sp, lineHeight = 16.sp
-                )
+        Spacer(Modifier.weight(1f))
+        Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFFEDEBE7)) {
+            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Lock, contentDescription = null, tint = Ink, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(9.dp))
+                Text("Album dirancang privat, bukan galeri publik.", color = Ink, fontSize = 10.sp)
             }
         }
     }
