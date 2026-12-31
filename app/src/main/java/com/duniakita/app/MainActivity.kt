@@ -137,7 +137,18 @@ private fun DuniaKitaApp() {
             AlertDialog(
                 onDismissRequest = { updateInfo = null },
                 title = { Text("Pembaruan tersedia") },
-                text = { Text("Dunia Kita ${'(modifier: Modifier = Modifier) {
+                text = { Text("Dunia Kita " + update.versionName + " sudah tersedia. Perbarui aplikasi untuk mendapatkan versi terbaru.") },
+                confirmButton = {
+                    TextButton(onClick = { UpdateManager.downloadAndInstall(context, update.downloadUrl) }) { Text("Perbarui sekarang") }
+                },
+                dismissButton = { TextButton(onClick = { updateInfo = null }) { Text("Nanti") } }
+            )
+        }
+    }
+}
+
+@Composable
+private fun MapScreen(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().background(Canvas)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
             Text("PETA BERSAMA", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
