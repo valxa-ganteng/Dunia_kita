@@ -2,7 +2,7 @@ package com.duniakita.app
 
 import android.content.Context
 import android.content.Intent
-import.net.Uri
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
