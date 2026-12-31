@@ -80,7 +80,8 @@ private fun DuniaKitaApp() {
                 containerColor = Canvas,
                 bottomBar = {
                     NavigationBar(
-                        modifier = Modifier.height(70.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        windowInsets = NavigationBarDefaults.windowInsets,
                         containerColor = White,
                         contentColor = Ink,
                         tonalElevation = 3.dp
@@ -95,8 +96,8 @@ private fun DuniaKitaApp() {
                                 selected = selectedTab == index,
                                 onClick = { selectedTab = index },
                                 alwaysShowLabel = true,
-                                icon = { Icon(icons[index], contentDescription = label, modifier = Modifier.size(21.dp)) },
-                                label = { Text(label, fontSize = 9.sp, maxLines = 1, fontWeight = if (selectedTab == index) FontWeight.SemiBold else FontWeight.Normal) },
+                                icon = { Icon(icons[index], contentDescription = label, modifier = Modifier.size(23.dp)) },
+                                label = { Text(label, fontSize = 10.sp, maxLines = 1, fontWeight = if (selectedTab == index) FontWeight.SemiBold else FontWeight.Normal) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Ink, selectedTextColor = Ink,
                                     indicatorColor = SoftGray, unselectedIconColor = Muted,
@@ -150,34 +151,107 @@ private fun DuniaKitaApp() {
 @Composable
 private fun MapScreen(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().background(Canvas)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp)) {
             Text("PETA BERSAMA", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
-            Spacer(Modifier.height(5.dp))
+            Spacer(Modifier.height(6.dp))
             Text("Jelajahi dunia.", color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text("Peta OpenStreetMap · lokasi perangkat belum dibagikan.", color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.height(5.dp))
+            Text("Peta OpenStreetMap · lokasi perangkat tidak dibagikan.", color = Muted, fontSize = 12.sp)
         }
         AndroidView(
-            modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp).clip(RoundedCornerShape(20.dp)),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                .clip(RoundedCornerShape(22.dp)),
             factory = { context ->
                 WebView(context).apply {
-                    webViewClient = WebViewClient()
+                    setBackgroundColor(android.graphics.Color.rgb(242, 241, 237))
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    settings.loadsImagesAutomatically = true
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.setSupportZoom(true)
+                    settings.builtInZoomControls = true
+                    settings.displayZoomControls = false
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView, url: String) {
+                            super.onPageFinished(view, url)
+                            view.postDelayed({
+                                view.evaluateJavascript(
+                                    "if(window.dkMap){window.dkMap.invalidateSize();}",
+                                    null
+                                )
+                            }, 300)
+                        }
+                    }
                     loadDataWithBaseURL(
                         "https://www.openstreetmap.org/",
                         """
-                        <!doctype html><html><head>
-                        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-                        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-                        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-                        <style>html,body,#map{height:100%;width:100%;margin:0;background:#f2f1ed}.leaflet-control-attribution{font-size:9px}</style>
-                        </head><body><div id="map"></div><script>
-                        const map=L.map('map').setView([-2.5,118],5);
-                        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-                          maxZoom:19, attribution:'&copy; OpenStreetMap contributors'
-                        }).addTo(map);
-                        </script></body></html>
+                        <!doctype html>
+                        <html>
+                        <head>
+                          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+                          <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+                          <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                          <style>
+                            *{box-sizing:border-box}
+                            html,body,#map{height:100%;width:100%;margin:0;padding:0;background:#f2f1ed}
+                            body{overflow:hidden;font-family:Arial,sans-serif}
+                            .leaflet-control-attribution{font-size:9px}
+                            #map-state{position:absolute;z-index:1000;left:18px;right:18px;bottom:22px;
+                              display:none;padding:13px 15px;border:1px solid #e5e3de;border-radius:15px;
+                              background:rgba(255,255,255,.96);color:#202124;font-size:12px;line-height:18px;
+                              box-shadow:0 5px 22px rgba(0,0,0,.10)}
+                            #map-state.show{display:block}
+                          </style>
+                        </head>
+                        <body>
+                          <div id="map"></div>
+                          <div id="map-state">Peta sedang dimuat. Periksa koneksi internet bila terlalu lama.</div>
+                          <script>
+                            const stateBox=document.getElementById('map-state');
+                            function showMapError(message){
+                              stateBox.textContent=message || 'Peta belum dapat dimuat. Periksa koneksi internet lalu buka kembali halaman ini.';
+                              stateBox.classList.add('show');
+                            }
+                            const mapLoadTimeout=setTimeout(()=>{
+                              if(!window.dkMap || !window.dkTilesReady){
+                                showMapError('Peta belum selesai dimuat. Periksa koneksi internet perangkat.');
+                              }
+                            },12000);
+                            if(window.L){
+                              try{
+                                window.dkMap=L.map('map',{zoomControl:true}).setView([-2.5,118],5);
+                                const tiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+                                  maxZoom:19,
+                                  attribution:'&copy; OpenStreetMap contributors'
+                                });
+                                tiles.on('load',()=>{
+                                  window.dkTilesReady=true;
+                                  clearTimeout(mapLoadTimeout);
+                                  stateBox.classList.remove('show');
+                                });
+                                tiles.on('tileerror',()=>{
+                                  if(!window.dkTilesReady){
+                                    showMapError('Koneksi peta terganggu. Coba periksa internet lalu buka kembali tab Peta.');
+                                  }
+                                });
+                                tiles.addTo(window.dkMap);
+                                setTimeout(()=>window.dkMap.invalidateSize(),250);
+                                window.addEventListener('resize',()=>window.dkMap.invalidateSize());
+                              }catch(error){
+                                clearTimeout(mapLoadTimeout);
+                                showMapError('Peta mengalami kendala saat dibuka. Coba kembali setelah koneksi stabil.');
+                              }
+                            }else{
+                              clearTimeout(mapLoadTimeout);
+                              showMapError('Komponen peta gagal dimuat. Periksa koneksi internet lalu coba lagi.');
+                            }
+                          </script>
+                        </body>
+                        </html>
                         """.trimIndent(),
                         "text/html",
                         "UTF-8",
@@ -188,7 +262,6 @@ private fun MapScreen(modifier: Modifier = Modifier) {
         )
     }
 }
-
 @Composable
 private fun MoreScreen(modifier: Modifier = Modifier) {
     Column(
@@ -464,18 +537,66 @@ private fun FeatureCard(title: String, subtitle: String, icon: ImageVector, colo
 @Composable
 private fun SimpleScreen(title: String, description: String, icon: ImageVector, modifier: Modifier = Modifier) {
     Column(
-        modifier.fillMaxSize().background(Canvas).padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier.fillMaxSize().background(Canvas).padding(20.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(42.dp))
+        Text("KOLEKSI PRIBADI", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+        Spacer(Modifier.height(6.dp))
+        Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Spacer(Modifier.height(5.dp))
+        Text(description, color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Spacer(Modifier.height(22.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(25.dp),
+            colors = CardDefaults.cardColors(containerColor = White),
+            border = BorderStroke(1.dp, Line)
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    Modifier.size(68.dp).clip(RoundedCornerShape(22.dp)).background(SoftGray),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = Ink, modifier = Modifier.size(31.dp))
+                }
+                Spacer(Modifier.height(18.dp))
+                Text("Belum ada kenangan", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Tempat untuk foto dan cerita akan muncul di sini. Fitur menyimpan kenangan masih dalam tahap pengembangan.",
+                    color = Muted, fontSize = 12.sp, lineHeight = 18.sp
+                )
+                Spacer(Modifier.height(18.dp))
+                Surface(shape = RoundedCornerShape(50), color = SoftGray) {
+                    Text(
+                        "SEGERA HADIR",
+                        Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp,
+                        color = Ink
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(16.dp))
-        Text(title, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Spacer(Modifier.height(10.dp))
-        Text(description, color = Muted)
-        Spacer(Modifier.height(18.dp))
-        Surface(shape = RoundedCornerShape(50), color = SoftGray) {
-            Text("Segera hadir", Modifier.padding(horizontal = 18.dp, vertical = 9.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFEDEBE7))
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.Lock, contentDescription = null, tint = Ink, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(11.dp))
+                Text(
+                    "Koleksi ini dirancang untuk menjadi ruang privat, bukan galeri publik.",
+                    color = Ink, fontSize = 11.sp, lineHeight = 16.sp
+                )
+            }
         }
     }
 }
