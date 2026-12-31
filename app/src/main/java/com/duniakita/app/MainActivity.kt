@@ -72,6 +72,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.viewinterop.AndroidView
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -101,6 +105,22 @@ private const val PROFILE_PREFS = "dunia_kita_profile"
 private const val PROFILE_NAME_KEY = "display_name"
 private const val PROFILE_BIO_KEY = "bio"
 private const val PROFILE_AVATAR_KEY = "avatar_path"
+
+private const val NOTIFICATION_CHANNEL_ID = "dunia_kita_updates"
+
+private fun ensureNotificationChannel(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val channel = NotificationChannel(
+            NOTIFICATION_CHANNEL_ID,
+            "Pembaruan Dunia Kita",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Pemberitahuan penting dari aplikasi Dunia Kita."
+        }
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        manager.createNotificationChannel(channel)
+    }
+}
 
 private fun copyProfileImageToApp(context: Context, uri: Uri): String? {
     return try {
@@ -503,13 +523,99 @@ private fun DuniaKitaApp() {
             loadDeviceLocation(context) { found ->
                 deviceLocation = found
                 locationMessage = if (found != null) {
-                    "Lokasi perangkat tampil di peta ini saja."
+                    "Lokasi perangkat siap ditampilkan di peta."
                 } else {
-                    "Lokasi belum ditemukan. Aktifkan GPS dan coba lagi."
+                    "Izin aktif, tetapi posisi belum ditemukan. Pastikan GPS menyala."
                 }
             }
         } else {
             locationMessage = "Izin lokasi tidak diberikan. Peta tetap bisa digunakan."
+        }
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (fineGranted || coarseGranted) {
+            locationMessage = "Sedang mencari lokasi perangkat…"
+            loadDeviceLocation(context) { found ->
+                deviceLocation = found
+                locationMessage = if (found != null) {
+                    "Lokasi perangkat siap ditampilkan di peta."
+                } else {
+                    "Izin aktif, tetapi posisi belum ditemukan. Pastikan GPS menyala."
+                }
+            }
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+    LaunchedEffect(entered) {
+        if (entered) {
+            ensureNotificationChannel(context)
+            val permissionPrefs = context.getSharedPreferences("dunia_kita_permissions", Context.MODE_PRIVATE)
+            if (!permissionPrefs.getBoolean("first_run_permission_flow_done", false)) {
+                permissionPrefs.edit().putBoolean("first_run_permission_flow_done", true).apply()
+                val notificationGranted = Build.VERSION.SDK_INT < 33 ||
+                    ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                if (Build.VERSION.SDK_INT >= 33 && !notificationGranted) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    val fineGranted = ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.ACCESS_FINE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                    val coarseGranted = ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.ACCESS_COARSE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (fineGranted || coarseGranted) {
+                        locationMessage = "Sedang mencari lokasi perangkat…"
+                        loadDeviceLocation(context) { found ->
+                            deviceLocation = found
+                            locationMessage = if (found != null) {
+                                "Lokasi perangkat siap ditampilkan di peta."
+                            } else {
+                                "Izin aktif, tetapi posisi belum ditemukan. Pastikan GPS menyala."
+                            }
+                        }
+                    } else {
+                        locationPermissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                        )
+                    }
+                }
+            } else {
+                val fineGranted = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+                val coarseGranted = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+                if (fineGranted || coarseGranted) {
+                    loadDeviceLocation(context) { found ->
+                        deviceLocation = found
+                        locationMessage = if (found != null) {
+                            "Lokasi perangkat siap ditampilkan di peta."
+                        } else {
+                            "Lokasi belum ditemukan. Pastikan GPS menyala."
+                        }
+                    }
+                }
+            }
         }
     }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
@@ -845,23 +951,30 @@ private fun MapScreen(
             factory = { context ->
                 WebView(context).apply {
                     setBackgroundColor(android.graphics.Color.rgb(242, 241, 237))
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.loadsImagesAutomatically = true
-                    settings.useWideViewPort = true
-                    settings.loadWithOverviewMode = true
-                    settings.setSupportZoom(true)
-                    settings.builtInZoomControls = true
-                    settings.displayZoomControls = false
+                    settings.apply {
+                        javaScriptEnabled = true
+                        domStorageEnabled = true
+                        databaseEnabled = true
+                        loadsImagesAutomatically = true
+                        blockNetworkImage = false
+                        useWideViewPort = true
+                        loadWithOverviewMode = true
+                        setSupportZoom(true)
+                        builtInZoomControls = true
+                        displayZoomControls = false
+                        cacheMode = WebSettings.LOAD_DEFAULT
+                        mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    }
+                    webChromeClient = WebChromeClient()
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView, url: String) {
                             super.onPageFinished(view, url)
                             view.postDelayed({
                                 view.evaluateJavascript(
-                                    "if(window.dkMap){window.dkMap.invalidateSize();}",
+                                    "if(window.dkMap){window.dkMap.invalidateSize(true);}",
                                     null
                                 )
-                            }, 300)
+                            }, 400)
                         }
                     }
                     loadDataWithBaseURL(
@@ -871,8 +984,8 @@ private fun MapScreen(
                         <html>
                         <head>
                           <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-                          <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-                          <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                          <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+                                onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';">
                           <style>
                             *{box-sizing:border-box}
                             html,body,#map{height:100%;width:100%;margin:0;padding:0;background:#f2f1ed}
@@ -887,33 +1000,38 @@ private fun MapScreen(
                         </head>
                         <body>
                           <div id="map"></div>
-                          <div id="map-state">Peta sedang dimuat. Periksa koneksi internet bila terlalu lama.</div>
+                          <div id="map-state" class="show">Memuat peta…</div>
                           <script>
                             const stateBox=document.getElementById('map-state');
+                            let mapLoadTimeout=setTimeout(()=>{
+                              if(!window.dkTilesReady){
+                                showMapError('Peta belum berhasil dimuat. Periksa koneksi internet lalu buka kembali tab Peta.');
+                              }
+                            },18000);
                             function showMapError(message){
                               stateBox.textContent=message;
                               stateBox.classList.add('show');
                             }
-                            const mapLoadTimeout=setTimeout(()=>{
-                              if(!window.dkMap || !window.dkTilesReady){
-                                showMapError('Peta belum selesai dimuat. Periksa koneksi internet perangkat.');
+                            function finishMapLoad(){
+                              window.dkTilesReady=true;
+                              clearTimeout(mapLoadTimeout);
+                              stateBox.classList.remove('show');
+                            }
+                            function bootMap(){
+                              if(!window.L){
+                                showMapError('Komponen peta tidak dapat dimuat. Periksa koneksi internet perangkat.');
+                                return;
                               }
-                            },12000);
-                            if(window.L){
                               try{
-                                window.dkMap=L.map('map',{zoomControl:true}).setView([-2.5,118],5);
-                                const tiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+                                window.dkMap=L.map('map',{zoomControl:true,preferCanvas:true}).setView([-2.5,118],5);
+                                const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
                                   maxZoom:19,
                                   attribution:'&copy; OpenStreetMap contributors'
                                 });
-                                tiles.on('load',()=>{
-                                  window.dkTilesReady=true;
-                                  clearTimeout(mapLoadTimeout);
-                                  stateBox.classList.remove('show');
-                                });
+                                tiles.on('tileload',finishMapLoad);
                                 tiles.on('tileerror',()=>{
                                   if(!window.dkTilesReady){
-                                    showMapError('Koneksi peta terganggu. Periksa internet lalu coba lagi.');
+                                    showMapError('Peta belum terhubung. Periksa jaringan atau coba lagi.');
                                   }
                                 });
                                 tiles.addTo(window.dkMap);
@@ -921,18 +1039,33 @@ private fun MapScreen(
                                   const point=[lat,lon];
                                   if(window.dkUserMarker){window.dkUserMarker.setLatLng(point);}
                                   else{window.dkUserMarker=L.marker(point).addTo(window.dkMap).bindPopup('Lokasi perangkat ini');}
-                                  window.dkMap.setView(point,15);
+                                  window.dkMap.setView(point,16);
+                                  window.dkUserMarker.openPopup();
                                 };
-                                setTimeout(()=>window.dkMap.invalidateSize(),250);
-                                window.addEventListener('resize',()=>window.dkMap.invalidateSize());
+                                if(window.dkPendingLocation){
+                                  window.dkSetUserLocation(window.dkPendingLocation[0],window.dkPendingLocation[1]);
+                                }
+                                setTimeout(()=>window.dkMap.invalidateSize(true),350);
+                                window.addEventListener('resize',()=>window.dkMap.invalidateSize(true));
                               }catch(error){
                                 clearTimeout(mapLoadTimeout);
-                                showMapError('Peta mengalami kendala. Coba kembali setelah koneksi stabil.');
+                                showMapError('Peta mengalami kendala saat dibuka. Coba lagi setelah koneksi stabil.');
                               }
-                            }else{
-                              clearTimeout(mapLoadTimeout);
-                              showMapError('Komponen peta gagal dimuat. Periksa koneksi internet lalu coba lagi.');
                             }
+                            const leafletScript=document.createElement('script');
+                            leafletScript.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+                            leafletScript.onload=bootMap;
+                            leafletScript.onerror=()=>{
+                              const fallback=document.createElement('script');
+                              fallback.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+                              fallback.onload=bootMap;
+                              fallback.onerror=()=>{
+                                clearTimeout(mapLoadTimeout);
+                                showMapError('Layanan peta tidak dapat diakses dari jaringan ini.');
+                              };
+                              document.head.appendChild(fallback);
+                            };
+                            document.head.appendChild(leafletScript);
                           </script>
                         </body>
                         </html>
@@ -948,7 +1081,7 @@ private fun MapScreen(
                     val latitude = current.latitude
                     val longitude = current.longitude
                     webView.evaluateJavascript(
-                        "(function applyLocation(tries){if(window.dkSetUserLocation){window.dkSetUserLocation($latitude,$longitude);}else if(tries>0){setTimeout(function(){applyLocation(tries-1);},500);}})(20);",
+                        "(function applyLocation(tries){if(window.dkSetUserLocation){window.dkSetUserLocation($latitude,$longitude);}else if(window.dkPendingLocation){window.dkPendingLocation=[$latitude,$longitude];}else if(tries>0){setTimeout(function(){applyLocation(tries-1);},500);}})(60);",
                         null
                     )
                 }
