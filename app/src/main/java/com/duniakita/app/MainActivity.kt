@@ -679,6 +679,7 @@ private fun DuniaKitaApp() {
                         roomMessage = roomMessage,
                         avatarPath = profileImagePath,
                         imageLoader = profileImageLoader,
+                        onOpenTab = { selectedTab = it },
                         modifier = Modifier.padding(padding)
                     )
                     1 -> MapScreen(
@@ -1167,72 +1168,130 @@ private fun MoreScreen(
 }
 @Composable
 private fun WelcomeScreen(name: String, onNameChange: (String) -> Unit, onContinue: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().background(Canvas).padding(horizontal = 26.dp, vertical = 30.dp),
-        verticalArrangement = Arrangement.SpaceBetween
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().background(Canvas)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ConnectionMark(Modifier.size(42.dp))
-            Spacer(Modifier.width(11.dp))
-            Column {
-                Text("DUNIA KITA", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-                Text("A little place for us", color = Muted, fontSize = 10.sp)
-            }
-        }
-        Column {
-            Text("YOUR SPACE.\nYOUR STORY.", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, lineHeight = 18.sp)
-            Spacer(Modifier.height(13.dp))
-            Text("Dunia yang\nlebih dekat.", color = Ink, fontSize = 39.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
-            Spacer(Modifier.height(13.dp))
-            Text(
-                "Simpan momen, berbagi cerita, dan bangun ruang privat bersama seseorang yang berarti.",
-                color = Muted, fontSize = 14.sp, lineHeight = 22.sp
-            )
-            Spacer(Modifier.height(28.dp))
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = White),
-                border = BorderStroke(1.dp, Line)
-            ) {
-                Column(Modifier.fillMaxWidth().padding(19.dp)) {
-                    Text("Mulai dari sini", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                    Spacer(Modifier.height(5.dp))
-                    Text("Bagaimana kami memanggilmu?", color = Muted, fontSize = 12.sp)
-                    Spacer(Modifier.height(13.dp))
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = onNameChange,
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        placeholder = { Text("Nama panggilan") },
-                        leadingIcon = { Icon(Icons.Outlined.PersonOutline, contentDescription = null, tint = Muted) },
-                        shape = RoundedCornerShape(15.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Ink, unfocusedBorderColor = Line,
-                            focusedLabelColor = Ink, cursorColor = Ink
-                        )
+        val compact = maxHeight < 690.dp
+        val horizontalPadding = if (maxWidth < 360.dp) 20.dp else 25.dp
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .padding(horizontal = horizontalPadding, vertical = if (compact) 18.dp else 25.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ConnectionMark(Modifier.size(39.dp))
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text(
+                        "DUNIA KITA",
+                        color = Ink,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.5.sp
                     )
-                    Spacer(Modifier.height(13.dp))
-                    Button(
-                        onClick = onContinue,
-                        enabled = name.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth().height(53.dp),
-                        shape = RoundedCornerShape(15.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Ink)
+                    Text("Ruang untuk cerita kalian", color = Muted, fontSize = 10.sp)
+                }
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            Column(verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 11.dp)) {
+                Text(
+                    "RUANG PRIVAT, CERITA BERSAMA",
+                    color = Muted,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.35.sp
+                )
+                Text(
+                    "Lebih dekat,\nsetiap hari.",
+                    color = Ink,
+                    fontSize = if (compact) 34.sp else 39.sp,
+                    lineHeight = if (compact) 39.sp else 44.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-1.1).sp
+                )
+                Text(
+                    "Simpan momen dan cerita bersama dalam satu ruang yang terasa milik kalian.",
+                    color = Muted,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = White,
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, Line)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(if (compact) 15.dp else 17.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        Text("Lanjutkan", fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.width(9.dp))
-                        Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Text(
+                            "Mulai dengan nama panggilan",
+                            color = Ink,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = onNameChange,
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            placeholder = { Text("Nama panggilan", fontSize = 12.sp) },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Outlined.PersonOutline,
+                                    contentDescription = null,
+                                    tint = Muted,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            },
+                            shape = RoundedCornerShape(13.dp),
+                            textStyle = LocalTextStyle.current.copy(fontSize = 13.sp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Ink,
+                                unfocusedBorderColor = Line,
+                                focusedLabelColor = Ink,
+                                cursorColor = Ink
+                            )
+                        )
+                        Button(
+                            onClick = onContinue,
+                            enabled = name.isNotBlank(),
+                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                            shape = RoundedCornerShape(13.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Ink,
+                                disabledContainerColor = SoftGray,
+                                disabledContentColor = Muted
+                            )
+                        ) {
+                            Text("Masuk ke Dunia Kita", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            Spacer(Modifier.width(8.dp))
+                            Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Lock, contentDescription = null, tint = Muted, modifier = Modifier.size(13.dp))
-            Spacer(Modifier.width(7.dp))
-            Text("Ruang personal dimulai dengan privasi.", color = Muted, fontSize = 10.sp)
+
             Spacer(Modifier.weight(1f))
-            Text("VERSION 0.1", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.Lock, contentDescription = null, tint = Muted, modifier = Modifier.size(13.dp))
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    "Profil awal tersimpan di perangkat ini.",
+                    color = Muted,
+                    fontSize = 9.sp
+                )
+            }
         }
     }
 }
@@ -1243,50 +1302,151 @@ private fun HomeScreen(
     roomMessage: String,
     avatarPath: String,
     imageLoader: ImageLoader,
+    onOpenTab: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.fillMaxSize().background(Canvas).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
+        modifier = modifier.fillMaxSize().background(Canvas).padding(horizontal = 18.dp, vertical = 17.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("RUANG PERSONAL", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
-                Text("Halo, $name", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    "RUANG PRIBADI",
+                    color = Muted,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.4.sp
+                )
+                Text(
+                    "Halo, ${name.ifBlank { "teman" }}",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Ink,
+                    maxLines = 1
+                )
             }
             ProfileAvatar(
                 path = avatarPath,
-                modifier = Modifier.size(42.dp),
+                modifier = Modifier.size(44.dp),
                 imageLoader = imageLoader
             )
         }
-        Card(shape = RoundedCornerShape(23.dp), colors = CardDefaults.cardColors(containerColor = Ink)) {
-            Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                Text("DUNIA KITA  /  01", color = Color(0xFFB9BAB8), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                Spacer(Modifier.height(9.dp))
-                Text("Hal kecil yang berarti besar.", color = White, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(6.dp))
-                Text("Ruang ringkas untuk momen dan cerita kalian.", color = Color(0xFFD5D5D2), fontSize = 11.sp)
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Ink)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 19.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "DUNIA KITA",
+                    color = Color(0xFFBFC0BE),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.6.sp
+                )
+                Text(
+                    "Hal sederhana yang ingin diingat.",
+                    color = White,
+                    fontSize = 21.sp,
+                    lineHeight = 27.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "Satu tempat untuk momen dan cerita kalian.",
+                    color = Color(0xFFD5D5D2),
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
             }
         }
-        Text("AKSES CEPAT", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Muted, letterSpacing = 1.4.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FeatureCard("Kenangan", "Foto & cerita", Icons.Outlined.PhotoLibrary, SoftGray, Modifier.weight(1f))
-            FeatureCard("Teman kecil", "Segera hadir", Icons.Outlined.Pets, Color(0xFFEDEBE7), Modifier.weight(1f))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "AKSES CEPAT",
+                color = Muted,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp
+            )
+            Spacer(Modifier.weight(1f))
+            Text("Pilih ruang", color = Muted, fontSize = 9.sp)
         }
-        Spacer(Modifier.weight(1f))
-        Surface(shape = RoundedCornerShape(17.dp), color = White, border = BorderStroke(1.dp, Line)) {
-            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Lock, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text("Status ruang", fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 12.sp)
-                    Text(roomMessage, color = Muted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                modifier = Modifier.weight(1f).height(116.dp).clickable { onOpenTab(3) },
+                shape = RoundedCornerShape(18.dp),
+                color = White,
+                border = BorderStroke(1.dp, Line)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Kenangan", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Foto dan cerita", color = Muted, fontSize = 10.sp)
+                    }
                 }
+            }
+            Surface(
+                modifier = Modifier.weight(1f).height(116.dp).clickable { onOpenTab(1) },
+                shape = RoundedCornerShape(18.dp),
+                color = White,
+                border = BorderStroke(1.dp, Line)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Icon(Icons.Outlined.Map, contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Peta", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Lokasi dan tempat", color = Muted, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        Surface(
+            modifier = Modifier.fillMaxWidth().clickable { onOpenTab(2) },
+            shape = RoundedCornerShape(17.dp),
+            color = White,
+            border = BorderStroke(1.dp, Line)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.Link, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Ruang bersama", fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 11.sp)
+                    Text(
+                        roomMessage,
+                        color = Muted,
+                        fontSize = 9.sp,
+                        lineHeight = 13.sp,
+                        maxLines = 2
+                    )
+                }
+                Text("BUKA", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
         }
     }
 }
+
 @Composable
 private fun PairScreen(
     modifier: Modifier = Modifier,
