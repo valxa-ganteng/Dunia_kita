@@ -80,10 +80,10 @@ private fun DuniaKitaApp() {
                 containerColor = Canvas,
                 bottomBar = {
                     NavigationBar(
-                        modifier = Modifier.height(76.dp),
+                        modifier = Modifier.height(70.dp),
                         containerColor = White,
                         contentColor = Ink,
-                        tonalElevation = 8.dp
+                        tonalElevation = 3.dp
                     ) {
                         val tabs = listOf("Beranda", "Peta", "Ruang", "Kenangan", "Lainnya")
                         val icons = listOf(
@@ -96,7 +96,7 @@ private fun DuniaKitaApp() {
                                 onClick = { selectedTab = index },
                                 alwaysShowLabel = true,
                                 icon = { Icon(icons[index], contentDescription = label, modifier = Modifier.size(21.dp)) },
-                                label = { Text(label, fontSize = 10.sp, maxLines = 1) },
+                                label = { Text(label, fontSize = 9.sp, maxLines = 1, fontWeight = if (selectedTab == index) FontWeight.SemiBold else FontWeight.Normal) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Ink, selectedTextColor = Ink,
                                     indicatorColor = SoftGray, unselectedIconColor = Muted,
@@ -155,10 +155,10 @@ private fun MapScreen(modifier: Modifier = Modifier) {
             Spacer(Modifier.height(5.dp))
             Text("Jelajahi dunia.", color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
-            Text("Peta OpenStreetMap. Berbagi lokasi belum diaktifkan.", color = Muted, fontSize = 11.sp)
+            Text("Peta OpenStreetMap · lokasi perangkat belum dibagikan.", color = Muted, fontSize = 12.sp)
         }
         AndroidView(
-            modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 12.dp).clip(RoundedCornerShape(22.dp)),
+            modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp).clip(RoundedCornerShape(20.dp)),
             factory = { context ->
                 WebView(context).apply {
                     webViewClient = WebViewClient()
@@ -285,7 +285,7 @@ private fun HomeScreen(name: String, roomMessage: String, modifier: Modifier = M
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("YOUR PRIVATE CORNER", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
+                    Text("RUANG PERSONAL", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
                     Text("Halo, $name", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
                 }
                 ConnectionMark(Modifier.size(44.dp))
@@ -298,12 +298,12 @@ private fun HomeScreen(name: String, roomMessage: String, modifier: Modifier = M
                     Spacer(Modifier.height(12.dp))
                     Text("Hal kecil yang\nberarti besar.", color = White, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(10.dp))
-                    Text("Sebuah tempat untuk menyimpan cerita kalian.", color = Color(0xFFD5D5D2), fontSize = 12.sp)
+                    Text("Tempat untuk menyimpan momen dan merawat cerita kalian.", color = Color(0xFFD5D5D2), fontSize = 12.sp, lineHeight = 18.sp)
                 }
             }
         }
         item {
-            Text("Jelajahi ruang", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text("Aktivitas kalian", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 FeatureCard("Kenangan", "Foto & cerita", Icons.Outlined.PhotoLibrary, SoftGray, Modifier.weight(1f))
