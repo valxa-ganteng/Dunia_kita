@@ -22,6 +22,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.window.Dialog
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Link
@@ -200,6 +208,173 @@ private fun decodeMemoryPreview(context: Context, uriText: String): Bitmap? {
     }
 }
 
+
+private const val GIPHY_API_KEY = "jthHwQca4loB6LXTXuWTbeGgCfXXLWKR"
+
+private data class GiphyGif(val title: String, val previewUrl: String, val originalUrl: String)
+
+private suspend fun searchGiphy(query: String): List<GiphyGif> = withContext(Dispatchers.IO) {
+    val encoded = URLEncoder.encode(query, "UTF-8")
+    val url = URL("https://api.giphy.com/v1/gifs/search?api_key=$GIPHY_API_KEY&q=$encoded&limit=24&rating=pg-13")
+    val connection = (url.openConnection() as HttpURLConnection).apply {
+        connectTimeout = 12000
+        readTimeout = 15000
+        requestMethod = "GET"
+    }
+    try {
+        val response = connection.inputStream.bufferedReader().use { it.readText() }
+        val data = JSONObject(response).optJSONArray("data") ?: JSONArray()
+        List(data.length()) { index ->
+            val item = data.getJSONObject(index)
+            val images = item.optJSONObject("images") ?: JSONObject()
+            val preview = images.optJSONObject("fixed_width")?.optString("url").orEmpty()
+            val original = images.optJSONObject("original")?.optString("url").orEmpty()
+            GiphyGif(item.optString("title", "GIF"), preview, original)
+        }.filter { it.previewUrl.isNotBlank() && it.originalUrl.isNotBlank() }
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private suspend fun saveRemoteGif(context: Context, url: String): String? = withContext(Dispatchers.IO) {
+    try {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 12000
+            readTimeout = 20000
+        }
+        try {
+            val destination = File(context.filesDir, "profile_giphy_${System.currentTimeMillis()}.gif")
+            connection.inputStream.use { input ->
+                FileOutputStream(destination).use { output -> input.copyTo(output) }
+            }
+            destination.absolutePath
+        } finally {
+            connection.disconnect()
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+@Composable
+private fun GiphyPickerDialog(
+    imageLoader: ImageLoader,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var query by rememberSaveable { mutableStateOf("cute") }
+    var results by remember { mutableStateOf<List<GiphyGif>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("Cari GIF untuk foto profil.") }
+
+    LaunchedEffect(Unit) {
+        loading = true
+        try {
+            results = searchGiphy(query)
+            message = if (results.isEmpty()) "GIF tidak ditemukan." else ""
+        } catch (_: Exception) {
+            message = "Gagal memuat GIF. Periksa koneksi internet."
+        } finally {
+            loading = false
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = White,
+            modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("GIF dari GIPHY", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Pilih animasi untuk foto profil.", color = Muted, fontSize = 10.sp)
+                    }
+                    TextButton(onClick = onDismiss) { Text("Tutup", color = Muted) }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        placeholder = { Text("Cari GIF…") },
+                        shape = RoundedCornerShape(13.dp)
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                loading = true
+                                try {
+                                    results = searchGiphy(query.trim().ifBlank { "cute" })
+                                    message = if (results.isEmpty()) "GIF tidak ditemukan." else ""
+                                } catch (_: Exception) {
+                                    message = "Gagal memuat GIF. Periksa koneksi internet."
+                                } finally {
+                                    loading = false
+                                }
+                            }
+                        },
+                        enabled = !loading,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Ink)
+                    ) { Text("Cari") }
+                }
+                Spacer(Modifier.height(10.dp))
+                if (loading) {
+                    Box(Modifier.fillMaxWidth().height(90.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Ink, modifier = Modifier.size(25.dp), strokeWidth = 2.dp)
+                    }
+                } else if (results.isEmpty()) {
+                    Text(message, color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 22.dp))
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f, fill = false).heightIn(max = 430.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(results) { gif ->
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .background(Canvas)
+                                    .clickable {
+                                        scope.launch {
+                                            loading = true
+                                            val saved = saveRemoteGif(context, gif.originalUrl)
+                                            loading = false
+                                            if (saved != null) onSelect(saved)
+                                            else message = "GIF gagal disimpan. Coba lagi."
+                                        }
+                                    }
+                                    .padding(7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AsyncImage(
+                                    model = gif.previewUrl,
+                                    imageLoader = imageLoader,
+                                    contentDescription = gif.title,
+                                    modifier = Modifier.size(74.dp).clip(RoundedCornerShape(9.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(gif.title.ifBlank { "GIF dari GIPHY" }, color = Ink, fontSize = 11.sp, maxLines = 2)
+                                Spacer(Modifier.weight(1f))
+                                Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = "Pilih GIF", tint = Muted)
+                            }
+                        }
+                    }
+                }
+                Text("Powered by GIPHY", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.End).padding(top = 8.dp))
+            }
+        }
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -263,6 +438,7 @@ private fun DuniaKitaApp() {
     var profileBio by rememberSaveable { mutableStateOf(profilePrefs.getString(PROFILE_BIO_KEY, "") ?: "") }
     var profileImagePath by rememberSaveable { mutableStateOf(profilePrefs.getString(PROFILE_AVATAR_KEY, "") ?: "") }
     var showProfileEditor by rememberSaveable { mutableStateOf(false) }
+    var showGiphyPicker by rememberSaveable { mutableStateOf(false) }
     var editingName by rememberSaveable { mutableStateOf("") }
     var editingBio by rememberSaveable { mutableStateOf("") }
     var draftProfileImagePath by rememberSaveable { mutableStateOf("") }
@@ -529,6 +705,12 @@ private fun DuniaKitaApp() {
                                 ) {
                                     Text("Pilih dari galeri", color = Ink, fontSize = 11.sp)
                                 }
+                                TextButton(
+                                    onClick = { showGiphyPicker = true },
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text("Cari GIF GIPHY", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
                             }
                         }
                         OutlinedTextField(
@@ -591,6 +773,19 @@ private fun DuniaKitaApp() {
                     ) { Text("Batal", color = Muted) }
                 },
                 containerColor = White
+            )
+        }
+        if (showGiphyPicker) {
+            GiphyPickerDialog(
+                imageLoader = profileImageLoader,
+                onDismiss = { showGiphyPicker = false },
+                onSelect = { path ->
+                    if (draftProfileImagePath.isNotBlank() && draftProfileImagePath != profileImagePath) {
+                        File(draftProfileImagePath).delete()
+                    }
+                    draftProfileImagePath = path
+                    showGiphyPicker = false
+                }
             )
         }
         updateInfo?.let { update ->
