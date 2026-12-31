@@ -35,6 +35,8 @@ import androidx.compose.material.icons.outlined.PhotoLibrary
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import java.io.File
+import java.io.FileOutputStream
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -42,8 +44,14 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.Image
+import coil.ImageLoader
+import coil.compose.AsyncImage
+import coil.decode.GifDecoder
+import coil.decode.ImageDecoderDecoder
+import coil.request.ImageRequest
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.ui.graphics.asImageBitmap
@@ -80,6 +88,65 @@ private data class MemoryEntry(
 
 private const val MEMORY_PREFS = "dunia_kita_memories"
 private const val MEMORY_KEY = "saved_items"
+
+private const val PROFILE_PREFS = "dunia_kita_profile"
+private const val PROFILE_NAME_KEY = "display_name"
+private const val PROFILE_BIO_KEY = "bio"
+private const val PROFILE_AVATAR_KEY = "avatar_path"
+
+private fun copyProfileImageToApp(context: Context, uri: Uri): String? {
+    return try {
+        val mime = context.contentResolver.getType(uri).orEmpty()
+        val extension = when {
+            mime.equals("image/gif", ignoreCase = true) -> "gif"
+            mime.contains("png", ignoreCase = true) -> "png"
+            mime.contains("webp", ignoreCase = true) -> "webp"
+            else -> "jpg"
+        }
+        val destination = File(context.filesDir, "profile_avatar_${System.currentTimeMillis()}.$extension")
+        val input = context.contentResolver.openInputStream(uri) ?: return null
+        input.use { source ->
+            FileOutputStream(destination).use { output -> source.copyTo(output) }
+        }
+        context.filesDir.listFiles()
+            ?.filter { it.name.startsWith("profile_avatar_") && it.absolutePath != destination.absolutePath }
+            ?.forEach { it.delete() }
+        destination.absolutePath
+    } catch (_: Exception) {
+        null
+    }
+}
+
+@Composable
+private fun ProfileAvatar(
+    path: String,
+    modifier: Modifier = Modifier,
+    imageLoader: ImageLoader
+) {
+    val context = LocalContext.current
+    Box(
+        modifier.clip(CircleShape).background(SoftGray),
+        contentAlignment = Alignment.Center
+    ) {
+        if (path.isNotBlank() && File(path).exists()) {
+            AsyncImage(
+                model = ImageRequest.Builder(context).data(File(path)).crossfade(true).build(),
+                imageLoader = imageLoader,
+                contentDescription = "Foto profil",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Icon(
+                Icons.Outlined.PersonOutline,
+                contentDescription = null,
+                tint = Muted,
+                modifier = Modifier.size(27.dp)
+            )
+        }
+    }
+}
+
 
 private fun currentMemoryDate(): String =
     SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date())
@@ -192,13 +259,29 @@ private fun loadDeviceLocation(context: Context, onResult: (Location?) -> Unit) 
 
 @Composable
 private fun DuniaKitaApp() {
-    var displayName by rememberSaveable { mutableStateOf("") }
-    var entered by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val profilePrefs = remember(context) { context.getSharedPreferences(PROFILE_PREFS, Context.MODE_PRIVATE) }
+    var displayName by rememberSaveable { mutableStateOf(profilePrefs.getString(PROFILE_NAME_KEY, "") ?: "") }
+    var entered by rememberSaveable { mutableStateOf(profilePrefs.getBoolean("has_entered", false)) }
+    var profileBio by rememberSaveable { mutableStateOf(profilePrefs.getString(PROFILE_BIO_KEY, "") ?: "") }
+    var profileImagePath by rememberSaveable { mutableStateOf(profilePrefs.getString(PROFILE_AVATAR_KEY, "") ?: "") }
+    var showProfileEditor by rememberSaveable { mutableStateOf(false) }
+    var editingName by rememberSaveable { mutableStateOf("") }
+    var editingBio by rememberSaveable { mutableStateOf("") }
+    var draftProfileImagePath by rememberSaveable { mutableStateOf("") }
+    val profileImageLoader = remember(context) {
+        ImageLoader.Builder(context)
+            .components {
+                add(ImageDecoderDecoder.Factory())
+                add(GifDecoder.Factory())
+            }
+            .build()
+    }
+    val coroutineScope = rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var inviteCode by rememberSaveable { mutableStateOf("") }
     var joinCode by rememberSaveable { mutableStateOf("") }
     var roomMessage by rememberSaveable { mutableStateOf("Belum ada ruang yang terhubung.") }
-    val context = LocalContext.current
     var deviceLocation by remember { mutableStateOf<Location?>(null) }
     var locationMessage by rememberSaveable { mutableStateOf("Lokasi belum diaktifkan.") }
     var savedMemories by remember { mutableStateOf(loadSavedMemories(context)) }
@@ -217,6 +300,19 @@ private fun DuniaKitaApp() {
                 // Some photo picker implementations manage URI access internally.
             }
             uri.toString()
+        }
+    }
+
+    val profilePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { selected ->
+        selected?.let { uri ->
+            coroutineScope.launch {
+                val copiedPath = withContext(Dispatchers.IO) {
+                    copyProfileImageToApp(context, uri)
+                }
+                if (copiedPath != null) draftProfileImagePath = copiedPath
+            }
         }
     }
     val locationPermissionLauncher = rememberLauncherForActivityResult(
@@ -249,7 +345,16 @@ private fun DuniaKitaApp() {
             WelcomeScreen(
                 name = displayName,
                 onNameChange = { displayName = it },
-                onContinue = { if (displayName.isNotBlank()) entered = true }
+                onContinue = {
+                    if (displayName.isNotBlank()) {
+                        displayName = displayName.trim()
+                        profilePrefs.edit()
+                            .putString(PROFILE_NAME_KEY, displayName)
+                            .putBoolean("has_entered", true)
+                            .apply()
+                        entered = true
+                    }
+                }
             )
         } else {
             Scaffold(
@@ -366,9 +471,104 @@ private fun DuniaKitaApp() {
                             persistMemories(context, savedMemories)
                         }
                     )
-                    else -> MoreScreen(Modifier.padding(padding))
+                    else -> MoreScreen(
+                        modifier = Modifier.padding(padding),
+                        name = displayName,
+                        bio = profileBio,
+                        avatarPath = profileImagePath,
+                        imageLoader = profileImageLoader,
+                        onEditProfile = {
+                            editingName = displayName
+                            editingBio = profileBio
+                            draftProfileImagePath = profileImagePath
+                            showProfileEditor = true
+                        }
+                    )
                 }
             }
+        }
+        if (showProfileEditor) {
+            AlertDialog(
+                onDismissRequest = { showProfileEditor = false },
+                title = { Text("Edit profil", color = Ink, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ProfileAvatar(
+                                path = draftProfileImagePath,
+                                modifier = Modifier.size(64.dp),
+                                imageLoader = profileImageLoader
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Foto profil", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text("Foto biasa atau GIF animasi dari galeri.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                                TextButton(
+                                    onClick = {
+                                        profilePicker.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text("Pilih dari galeri", color = Ink, fontSize = 11.sp)
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = editingName,
+                            onValueChange = { editingName = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Nama") },
+                            shape = RoundedCornerShape(13.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Ink,
+                                unfocusedBorderColor = Line,
+                                cursorColor = Ink
+                            )
+                        )
+                        OutlinedTextField(
+                            value = editingBio,
+                            onValueChange = { editingBio = it.take(90) },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                            maxLines = 3,
+                            label = { Text("Bio singkat") },
+                            placeholder = { Text("Tulis sesuatu tentangmu…") },
+                            shape = RoundedCornerShape(13.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Ink,
+                                unfocusedBorderColor = Line,
+                                cursorColor = Ink
+                            )
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = editingName.isNotBlank(),
+                        onClick = {
+                            displayName = editingName.trim()
+                            profileBio = editingBio.trim()
+                            profileImagePath = draftProfileImagePath
+                            profilePrefs.edit()
+                                .putString(PROFILE_NAME_KEY, displayName)
+                                .putString(PROFILE_BIO_KEY, profileBio)
+                                .putString(PROFILE_AVATAR_KEY, profileImagePath)
+                                .apply()
+                            showProfileEditor = false
+                        }
+                    ) { Text("Simpan", color = Ink) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showProfileEditor = false }) { Text("Batal", color = Muted) }
+                },
+                containerColor = White
+            )
         }
         updateInfo?.let { update ->
             AlertDialog(
@@ -539,14 +739,47 @@ private fun MapScreen(
     }
 }
 @Composable
-private fun MoreScreen(modifier: Modifier = Modifier) {
+private fun MoreScreen(
+    modifier: Modifier = Modifier,
+    name: String,
+    bio: String,
+    avatarPath: String,
+    imageLoader: ImageLoader,
+    onEditProfile: () -> Unit
+) {
     Column(
         modifier.fillMaxSize().background(Canvas).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Text("LAINNYA", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
-        Text("Ruang kalian.", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("Fitur tambahan dirancang ringkas supaya semua menu terlihat sekaligus.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        Text("AKUN & APLIKASI", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        Text("Profil & lainnya.", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+
+        Surface(
+            color = White,
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, Line)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ProfileAvatar(
+                    path = avatarPath,
+                    modifier = Modifier.size(58.dp),
+                    imageLoader = imageLoader
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(name.ifBlank { "Pengguna Dunia Kita" }, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(bio.ifBlank { "Tambahkan bio singkat." }, color = Muted, fontSize = 10.sp, maxLines = 2, lineHeight = 14.sp)
+                }
+                TextButton(onClick = onEditProfile, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Text("Edit", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        Text("MENU", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FeatureCard("Teman kecil", "Segera hadir", Icons.Outlined.Pets, SoftGray, Modifier.weight(1f))
             FeatureCard("Tanggal spesial", "Segera hadir", Icons.Outlined.CalendarMonth, Color(0xFFEDEBE7), Modifier.weight(1f))
@@ -555,12 +788,28 @@ private fun MoreScreen(modifier: Modifier = Modifier) {
             FeatureCard("Kenangan", "Album privat", Icons.Outlined.PhotoLibrary, Color(0xFFEDEBE7), Modifier.weight(1f))
             FeatureCard("Ruang", "Undangan demo", Icons.Outlined.GroupAdd, SoftGray, Modifier.weight(1f))
         }
+        Surface(
+            color = White,
+            shape = RoundedCornerShape(17.dp),
+            border = BorderStroke(1.dp, Line)
+        ) {
+            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Code, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Column {
+                    Text("Developer", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Dunia Kita · Pengembangan aplikasi", color = Muted, fontSize = 10.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                Text("APP", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            }
+        }
         Spacer(Modifier.weight(1f))
         Surface(color = White, shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Line)) {
-            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Lock, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Privasi: lokasi hanya tampil di perangkat ini saat diminta.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Profil dan foto tersimpan di perangkat ini. Belum dibagikan secara online.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
             }
         }
     }
