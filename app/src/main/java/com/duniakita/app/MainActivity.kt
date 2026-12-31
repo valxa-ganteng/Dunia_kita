@@ -951,20 +951,17 @@ private fun MapScreen(
                 .clip(RoundedCornerShape(22.dp)),
             factory = { context ->
                 WebView(context).apply {
-                    setBackgroundColor(android.graphics.Color.rgb(242, 241, 237))
+                    setBackgroundColor(android.graphics.Color.rgb(246, 245, 242))
                     settings.apply {
                         javaScriptEnabled = true
                         domStorageEnabled = true
-                        databaseEnabled = true
                         loadsImagesAutomatically = true
-                        blockNetworkImage = false
                         useWideViewPort = true
                         loadWithOverviewMode = true
                         setSupportZoom(true)
                         builtInZoomControls = true
                         displayZoomControls = false
                         cacheMode = WebSettings.LOAD_DEFAULT
-                        mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     }
                     webChromeClient = WebChromeClient()
                     webViewClient = object : WebViewClient() {
@@ -972,122 +969,57 @@ private fun MapScreen(
                             super.onPageFinished(view, url)
                             view.postDelayed({
                                 view.evaluateJavascript(
-                                    "if(window.dkMap){window.dkMap.invalidateSize(true);}",
+                                    "document.documentElement.style.height='100%';document.body.style.height='100%';",
                                     null
                                 )
-                            }, 400)
+                            }, 250)
+                        }
+
+                        override fun onReceivedError(
+                            view: WebView,
+                            request: android.webkit.WebResourceRequest,
+                            error: android.webkit.WebResourceError
+                        ) {
+                            super.onReceivedError(view, request, error)
+                            if (request.isForMainFrame) {
+                                view.loadDataWithBaseURL(
+                                    "https://maps.google.com/",
+                                    """
+                                    <!doctype html><html><head>
+                                    <meta name="viewport" content="width=device-width, initial-scale=1">
+                                    <style>
+                                      body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;
+                                      padding:24px;box-sizing:border-box;background:#f6f5f2;color:#202124;
+                                      font:14px Arial,sans-serif;text-align:center}
+                                      a{display:inline-block;margin-top:14px;padding:11px 16px;border-radius:12px;
+                                      background:#202124;color:white;text-decoration:none}
+                                    </style></head><body><div>
+                                      <strong>Peta tidak dapat terhubung</strong>
+                                      <p>Periksa koneksi internet, lalu coba buka peta lagi.</p>
+                                      <a href="https://www.google.com/maps">Buka Google Maps</a>
+                                    </div></body></html>
+                                    """.trimIndent(),
+                                    "text/html",
+                                    "UTF-8",
+                                    null
+                                )
+                            }
                         }
                     }
-                    loadDataWithBaseURL(
-                        "https://www.openstreetmap.org/",
-                        """
-                        <!doctype html>
-                        <html>
-                        <head>
-                          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-                          <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
-                                onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';">
-                          <style>
-                            *{box-sizing:border-box}
-                            html,body,#map{height:100%;width:100%;margin:0;padding:0;background:#f2f1ed}
-                            body{overflow:hidden;font-family:Arial,sans-serif}
-                            .leaflet-control-attribution{font-size:9px}
-                            #map-state{position:absolute;z-index:1000;left:16px;right:16px;bottom:18px;
-                              display:none;padding:12px 14px;border:1px solid #e5e3de;border-radius:14px;
-                              background:rgba(255,255,255,.97);color:#202124;font-size:11px;line-height:16px;
-                              box-shadow:0 5px 22px rgba(0,0,0,.10)}
-                            #map-state.show{display:block}
-                          </style>
-                        </head>
-                        <body>
-                          <div id="map"></div>
-                          <div id="map-state" class="show">Memuat peta…</div>
-                          <script>
-                            const stateBox=document.getElementById('map-state');
-                            let mapLoadTimeout=setTimeout(()=>{
-                              if(!window.dkTilesReady){
-                                showMapError('Peta belum berhasil dimuat. Periksa koneksi internet lalu buka kembali tab Peta.');
-                              }
-                            },18000);
-                            function showMapError(message){
-                              stateBox.textContent=message;
-                              stateBox.classList.add('show');
-                            }
-                            function finishMapLoad(){
-                              window.dkTilesReady=true;
-                              clearTimeout(mapLoadTimeout);
-                              stateBox.classList.remove('show');
-                            }
-                            function bootMap(){
-                              if(!window.L){
-                                showMapError('Komponen peta tidak dapat dimuat. Periksa koneksi internet perangkat.');
-                                return;
-                              }
-                              try{
-                                window.dkMap=L.map('map',{zoomControl:true,preferCanvas:true}).setView([-2.5,118],5);
-                                const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-                                  maxZoom:19,
-                                  attribution:'&copy; OpenStreetMap contributors'
-                                });
-                                tiles.on('tileload',finishMapLoad);
-                                tiles.on('tileerror',()=>{
-                                  if(!window.dkTilesReady){
-                                    showMapError('Peta belum terhubung. Periksa jaringan atau coba lagi.');
-                                  }
-                                });
-                                tiles.addTo(window.dkMap);
-                                window.dkSetUserLocation=function(lat,lon){
-                                  const point=[lat,lon];
-                                  if(window.dkUserMarker){window.dkUserMarker.setLatLng(point);}
-                                  else{window.dkUserMarker=L.marker(point).addTo(window.dkMap).bindPopup('Lokasi perangkat ini');}
-                                  window.dkMap.setView(point,16);
-                                  window.dkUserMarker.openPopup();
-                                };
-                                if(window.dkPendingLocation){
-                                  window.dkSetUserLocation(window.dkPendingLocation[0],window.dkPendingLocation[1]);
-                                }
-                                setTimeout(()=>window.dkMap.invalidateSize(true),350);
-                                window.addEventListener('resize',()=>window.dkMap.invalidateSize(true));
-                              }catch(error){
-                                clearTimeout(mapLoadTimeout);
-                                showMapError('Peta mengalami kendala saat dibuka. Coba lagi setelah koneksi stabil.');
-                              }
-                            }
-                            const leafletScript=document.createElement('script');
-                            leafletScript.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
-                            leafletScript.onload=bootMap;
-                            leafletScript.onerror=()=>{
-                              const fallback=document.createElement('script');
-                              fallback.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-                              fallback.onload=bootMap;
-                              fallback.onerror=()=>{
-                                clearTimeout(mapLoadTimeout);
-                                showMapError('Layanan peta tidak dapat diakses dari jaringan ini.');
-                              };
-                              document.head.appendChild(fallback);
-                            };
-                            document.head.appendChild(leafletScript);
-                          </script>
-                        </body>
-                        </html>
-                        """.trimIndent(),
-                        "text/html",
-                        "UTF-8",
-                        null
-                    )
                 }
             },
             update = { webView ->
-                location?.let { current ->
-                    val latitude = current.latitude
-                    val longitude = current.longitude
-                    webView.evaluateJavascript(
-                        "(function applyLocation(tries){if(window.dkSetUserLocation){window.dkSetUserLocation($latitude,$longitude);}else if(window.dkPendingLocation){window.dkPendingLocation=[$latitude,$longitude];}else if(tries>0){setTimeout(function(){applyLocation(tries-1);},500);}})(60);",
-                        null
-                    )
+                val latitude = location?.latitude ?: -2.5
+                val longitude = location?.longitude ?: 118.0
+                val zoom = if (location == null) 5 else 15
+                val targetUrl = "https://maps.google.com/maps?q=$latitude,$longitude&z=$zoom&output=embed"
+                if (webView.tag != targetUrl) {
+                    webView.tag = targetUrl
+                    webView.loadUrl(targetUrl)
                 }
             }
         )
+
     }
 }
 @Composable
