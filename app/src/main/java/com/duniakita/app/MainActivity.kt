@@ -108,9 +108,6 @@ private fun copyProfileImageToApp(context: Context, uri: Uri): String? {
         input.use { source ->
             FileOutputStream(destination).use { output -> source.copyTo(output) }
         }
-        context.filesDir.listFiles()
-            ?.filter { it.name.startsWith("profile_avatar_") && it.absolutePath != destination.absolutePath }
-            ?.forEach { it.delete() }
         destination.absolutePath
     } catch (_: Exception) {
         null
@@ -311,7 +308,12 @@ private fun DuniaKitaApp() {
                 val copiedPath = withContext(Dispatchers.IO) {
                     copyProfileImageToApp(context, uri)
                 }
-                if (copiedPath != null) draftProfileImagePath = copiedPath
+                if (copiedPath != null) {
+                    if (draftProfileImagePath.isNotBlank() && draftProfileImagePath != profileImagePath) {
+                        File(draftProfileImagePath).delete()
+                    }
+                    draftProfileImagePath = copiedPath
+                }
             }
         }
     }
@@ -390,7 +392,13 @@ private fun DuniaKitaApp() {
                 }
             ) { padding ->
                 when (selectedTab) {
-                    0 -> HomeScreen(displayName, roomMessage, Modifier.padding(padding))
+                    0 -> HomeScreen(
+                        name = displayName,
+                        roomMessage = roomMessage,
+                        avatarPath = profileImagePath,
+                        imageLoader = profileImageLoader,
+                        modifier = Modifier.padding(padding)
+                    )
                     1 -> MapScreen(
                         modifier = Modifier.padding(padding),
                         location = deviceLocation,
@@ -489,7 +497,12 @@ private fun DuniaKitaApp() {
         }
         if (showProfileEditor) {
             AlertDialog(
-                onDismissRequest = { showProfileEditor = false },
+                onDismissRequest = {
+                    if (draftProfileImagePath.isNotBlank() && draftProfileImagePath != profileImagePath) {
+                        File(draftProfileImagePath).delete()
+                    }
+                    showProfileEditor = false
+                },
                 title = { Text("Edit profil", color = Ink, fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -554,6 +567,9 @@ private fun DuniaKitaApp() {
                         onClick = {
                             displayName = editingName.trim()
                             profileBio = editingBio.trim()
+                            if (profileImagePath.isNotBlank() && profileImagePath != draftProfileImagePath) {
+                                File(profileImagePath).delete()
+                            }
                             profileImagePath = draftProfileImagePath
                             profilePrefs.edit()
                                 .putString(PROFILE_NAME_KEY, displayName)
@@ -565,7 +581,14 @@ private fun DuniaKitaApp() {
                     ) { Text("Simpan", color = Ink) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showProfileEditor = false }) { Text("Batal", color = Muted) }
+                    TextButton(
+                        onClick = {
+                            if (draftProfileImagePath.isNotBlank() && draftProfileImagePath != profileImagePath) {
+                                File(draftProfileImagePath).delete()
+                            }
+                            showProfileEditor = false
+                        }
+                    ) { Text("Batal", color = Muted) }
                 },
                 containerColor = White
             )
@@ -887,7 +910,13 @@ private fun WelcomeScreen(name: String, onNameChange: (String) -> Unit, onContin
 }
 
 @Composable
-private fun HomeScreen(name: String, roomMessage: String, modifier: Modifier = Modifier) {
+private fun HomeScreen(
+    name: String,
+    roomMessage: String,
+    avatarPath: String,
+    imageLoader: ImageLoader,
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier = modifier.fillMaxSize().background(Canvas).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
@@ -897,7 +926,11 @@ private fun HomeScreen(name: String, roomMessage: String, modifier: Modifier = M
                 Text("RUANG PERSONAL", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp)
                 Text("Halo, $name", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1)
             }
-            ConnectionMark(Modifier.size(40.dp))
+            ProfileAvatar(
+                path = avatarPath,
+                modifier = Modifier.size(42.dp),
+                imageLoader = imageLoader
+            )
         }
         Card(shape = RoundedCornerShape(23.dp), colors = CardDefaults.cardColors(containerColor = Ink)) {
             Column(Modifier.fillMaxWidth().padding(18.dp)) {
