@@ -1,6 +1,22 @@
 package com.duniakita.app
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
+import android.telephony.TelephonyManager
+import android.os.BatteryManager
+import android.os.PowerManager
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.SignalWifiOff
+import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.BatteryFull
+import androidx.compose.material.icons.outlined.Smartphone
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
@@ -91,6 +107,253 @@ private val Canvas = Color(0xFFF6F5F2)
 private val SoftGray = Color(0xFFEAE9E5)
 private val White = Color(0xFFFFFFFF)
 private val Line = Color(0xFFE5E3DE)
+
+private data class DeviceStatus(
+    val networkTitle: String,
+    val networkDetail: String,
+    val isWifi: Boolean,
+    val isCellular: Boolean,
+    val hasNetwork: Boolean,
+    val batteryDetail: String,
+    val isCharging: Boolean,
+    val screenOn: Boolean
+)
+
+@Suppress("DEPRECATION")
+private fun readDeviceStatus(context: Context): DeviceStatus {
+    val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val network = connectivity.activeNetwork
+    val capabilities = network?.let { connectivity.getNetworkCapabilities(it) }
+    val wifi = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+    val cellular = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true
+    val hasInternet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+
+    val networkTitle: String
+    val networkDetail: String
+    when {
+        wifi -> {
+            networkTitle = "Wi-Fi"
+            val locationGranted = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            val ssid = if (locationGranted) {
+                try {
+                    val manager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                    manager.connectionInfo?.ssid
+                        ?.removePrefix("\"")?.removeSuffix("\"")
+                        ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" && it != "0x" }
+                } catch (_: Exception) {
+                    null
+                }
+            } else null
+            networkDetail = listOfNotNull(
+                ssid,
+                if (hasInternet) "Online" else "Tanpa internet"
+            ).joinToString(" · ")
+        }
+        cellular -> {
+            networkTitle = "Data seluler"
+            val operatorName = try {
+                val telephony = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+                telephony.networkOperatorName.trim().takeIf { it.isNotBlank() }
+            } catch (_: Exception) {
+                null
+            }
+            networkDetail = listOfNotNull(
+                operatorName ?: "Operator seluler",
+                if (hasInternet) "Online" else "Tanpa internet"
+            ).joinToString(" · ")
+        }
+        capabilities != null -> {
+            networkTitle = "Jaringan aktif"
+            networkDetail = if (hasInternet) "Terhubung ke internet" else "Internet tidak tersedia"
+        }
+        else -> {
+            networkTitle = "Offline"
+            networkDetail = "Tidak ada koneksi"
+        }
+    }
+
+    val batteryIntent = try {
+        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    } catch (_: Exception) {
+        null
+    }
+    val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+    val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+    val percent = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null
+    val batteryStatus = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+    val charging = batteryStatus == BatteryManager.BATTERY_STATUS_CHARGING
+    val full = batteryStatus == BatteryManager.BATTERY_STATUS_FULL
+    val batteryDetail = when {
+        charging && percent != null -> "Mengisi · " + percent + "%"
+        charging -> "Mengisi"
+        full && percent != null -> "Penuh · " + percent + "%"
+        full -> "Penuh"
+        percent != null -> percent.toString() + "% · Baterai"
+        else -> "Status baterai"
+    }
+    val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+
+    return DeviceStatus(
+        networkTitle = networkTitle,
+        networkDetail = networkDetail,
+        isWifi = wifi,
+        isCellular = cellular,
+        hasNetwork = capabilities != null,
+        batteryDetail = batteryDetail,
+        isCharging = charging,
+        screenOn = power.isInteractive
+    )
+}
+
+@Composable
+private fun rememberDeviceStatus(context: Context): DeviceStatus {
+    var status by remember(context) { mutableStateOf(readDeviceStatus(context)) }
+    DisposableEffect(context) {
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                status = readDeviceStatus(context ?: return)
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_BATTERY_CHANGED)
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        var receiverRegistered = false
+        try {
+            ContextCompat.registerReceiver(
+                context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            receiverRegistered = true
+        } catch (_: Exception) {
+        }
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            private fun refresh() {
+                context.mainExecutor.execute { status = readDeviceStatus(context) }
+            }
+            override fun onAvailable(network: Network) = refresh()
+            override fun onLost(network: Network) = refresh()
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = refresh()
+        }
+        var callbackRegistered = false
+        try {
+            connectivity.registerDefaultNetworkCallback(callback)
+            callbackRegistered = true
+        } catch (_: Exception) {
+        }
+        status = readDeviceStatus(context)
+        onDispose {
+            if (receiverRegistered) {
+                try { context.unregisterReceiver(receiver) } catch (_: Exception) { }
+            }
+            if (callbackRegistered) {
+                try { connectivity.unregisterNetworkCallback(callback) } catch (_: Exception) { }
+            }
+        }
+    }
+    return status
+}
+
+@Composable
+private fun DeviceStatusPanel(status: DeviceStatus, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = White,
+        shape = RoundedCornerShape(17.dp),
+        border = BorderStroke(1.dp, Line)
+    ) {
+        Column(
+            Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Text(
+                "STATUS PERANGKAT",
+                color = Muted,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.25.sp
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Surface(
+                    modifier = Modifier.weight(1.35f),
+                    color = Canvas,
+                    shape = RoundedCornerShape(11.dp)
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val networkIcon = when {
+                            status.isWifi -> Icons.Outlined.Wifi
+                            status.isCellular -> Icons.Outlined.SignalCellularAlt
+                            else -> Icons.Outlined.SignalWifiOff
+                        }
+                        Icon(networkIcon, contentDescription = null, tint = if (status.hasNetwork) Ink else Muted, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(status.networkTitle, color = Ink, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(status.networkDetail, color = Muted, fontSize = 8.sp, maxLines = 1)
+                        }
+                    }
+                }
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = Canvas,
+                    shape = RoundedCornerShape(11.dp)
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 7.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            if (status.isCharging) Icons.Outlined.BatteryChargingFull else Icons.Outlined.BatteryFull,
+                            contentDescription = null,
+                            tint = if (status.isCharging) Color(0xFF238653) else Muted,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text("Baterai", color = Ink, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                            Text(status.batteryDetail, color = if (status.isCharging) Color(0xFF238653) else Muted, fontSize = 8.sp, maxLines = 1)
+                        }
+                    }
+                }
+                Surface(
+                    modifier = Modifier.weight(0.9f),
+                    color = Canvas,
+                    shape = RoundedCornerShape(11.dp)
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 7.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            Icons.Outlined.Smartphone,
+                            contentDescription = null,
+                            tint = if (status.screenOn) Color(0xFF238653) else Muted,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text("Layar", color = Ink, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (status.screenOn) "Aktif" else "Mati",
+                                color = if (status.screenOn) Color(0xFF238653) else Muted,
+                                fontSize = 8.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 private data class MemoryEntry(
     val uri: String,
@@ -985,6 +1248,8 @@ private fun MapScreen(
     locationMessage: String,
     onRequestLocation: () -> Unit
 ) {
+    val context = LocalContext.current
+    val deviceStatus = rememberDeviceStatus(context)
     Column(modifier.fillMaxSize().background(Canvas).padding(top = 10.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
@@ -1011,6 +1276,10 @@ private fun MapScreen(
             color = Muted,
             fontSize = 10.sp,
             maxLines = 1
+        )
+        DeviceStatusPanel(
+            status = deviceStatus,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
         )
         AndroidView(
             modifier = Modifier
