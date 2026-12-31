@@ -116,6 +116,7 @@ private data class DeviceStatus(
     val hasNetwork: Boolean,
     val batteryDetail: String,
     val isCharging: Boolean,
+    val isPlugged: Boolean,
     val screenOn: Boolean
 )
 
@@ -142,31 +143,27 @@ private fun readDeviceStatus(context: Context): DeviceStatus {
                     manager.connectionInfo?.ssid
                         ?.removePrefix("\"")?.removeSuffix("\"")
                         ?.takeIf { it.isNotBlank() && it != "<unknown ssid>" && it != "0x" }
-                } catch (_: Exception) {
-                    null
-                }
+                } catch (_: Exception) { null }
             } else null
-            networkDetail = listOf(
-                ssid ?: "Nama Wi-Fi tidak tersedia",
-                if (hasInternet) "Online" else "Tanpa internet"
-            ).joinToString(" · ")
+            networkDetail = listOfNotNull(
+                ssid,
+                if (hasInternet) "Terhubung" else "Tanpa internet"
+            ).joinToString(" · ").ifBlank { "Nama jaringan tidak tersedia" }
         }
         cellular -> {
             networkTitle = "Data seluler"
             val operatorName = try {
                 val telephony = context.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
                 telephony.networkOperatorName.trim().takeIf { it.isNotBlank() }
-            } catch (_: Exception) {
-                null
-            }
+            } catch (_: Exception) { null }
             networkDetail = listOfNotNull(
-                operatorName ?: "Operator seluler",
-                if (hasInternet) "Online" else "Tanpa internet"
-            ).joinToString(" · ")
+                operatorName,
+                if (hasInternet) "Terhubung" else "Tanpa internet"
+            ).joinToString(" · ").ifBlank { "Jaringan seluler" }
         }
         capabilities != null -> {
             networkTitle = "Jaringan aktif"
-            networkDetail = if (hasInternet) "Terhubung ke internet" else "Internet tidak tersedia"
+            networkDetail = if (hasInternet) "Terhubung" else "Internet tidak tersedia"
         }
         else -> {
             networkTitle = "Offline"
@@ -176,22 +173,23 @@ private fun readDeviceStatus(context: Context): DeviceStatus {
 
     val batteryIntent = try {
         context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-    } catch (_: Exception) {
-        null
-    }
+    } catch (_: Exception) { null }
     val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
     val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
     val percent = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null
-    val batteryStatus = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-    val charging = batteryStatus == BatteryManager.BATTERY_STATUS_CHARGING
-    val full = batteryStatus == BatteryManager.BATTERY_STATUS_FULL
+    val batteryState = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+    val pluggedType = batteryIntent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+    val plugged = pluggedType != 0
+    val charging = batteryState == BatteryManager.BATTERY_STATUS_CHARGING
+    val full = batteryState == BatteryManager.BATTERY_STATUS_FULL
     val batteryDetail = when {
-        charging && percent != null -> "Mengisi · " + percent + "%"
-        charging -> "Mengisi"
-        full && percent != null -> "Penuh · " + percent + "%"
+        charging && percent != null -> "Mengisi daya · $percent%"
+        charging -> "Mengisi daya"
+        full && percent != null -> "Penuh · $percent%"
         full -> "Penuh"
-        percent != null -> percent.toString() + "% · Baterai"
-        else -> "Status baterai"
+        plugged && percent != null -> "Terhubung · $percent%"
+        percent != null -> "$percent%"
+        else -> "Tidak tersedia"
     }
     val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
 
@@ -200,9 +198,10 @@ private fun readDeviceStatus(context: Context): DeviceStatus {
         networkDetail = networkDetail,
         isWifi = wifi,
         isCellular = cellular,
-        hasNetwork = capabilities != null,
+        hasNetwork = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
         batteryDetail = batteryDetail,
         isCharging = charging,
+        isPlugged = plugged,
         screenOn = power.isInteractive
     )
 }
@@ -214,7 +213,13 @@ private fun rememberDeviceStatus(context: Context): DeviceStatus {
         val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                status = readDeviceStatus(context ?: return)
+                val appContext = context ?: return
+                val latest = readDeviceStatus(appContext)
+                status = when (intent?.action) {
+                    Intent.ACTION_SCREEN_ON -> latest.copy(screenOn = true)
+                    Intent.ACTION_SCREEN_OFF -> latest.copy(screenOn = false)
+                    else -> latest
+                }
             }
         }
         val filter = IntentFilter().apply {
@@ -230,8 +235,8 @@ private fun rememberDeviceStatus(context: Context): DeviceStatus {
                 context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED
             )
             receiverRegistered = true
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) { }
+
         val callback = object : ConnectivityManager.NetworkCallback() {
             private fun refresh() {
                 context.mainExecutor.execute { status = readDeviceStatus(context) }
@@ -244,8 +249,8 @@ private fun rememberDeviceStatus(context: Context): DeviceStatus {
         try {
             connectivity.registerDefaultNetworkCallback(callback)
             callbackRegistered = true
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) { }
+
         status = readDeviceStatus(context)
         onDispose {
             if (receiverRegistered) {
@@ -264,91 +269,75 @@ private fun DeviceStatusPanel(status: DeviceStatus, modifier: Modifier = Modifie
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = White,
-        shape = RoundedCornerShape(17.dp),
+        shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, Line)
     ) {
-        Column(
-            Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                "STATUS PERANGKAT",
-                color = Muted,
-                fontSize = 8.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.25.sp
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Surface(
-                    modifier = Modifier.weight(1.35f),
-                    color = Canvas,
-                    shape = RoundedCornerShape(11.dp)
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val networkIcon = when {
-                            status.isWifi -> Icons.Outlined.Wifi
-                            status.isCellular -> Icons.Outlined.SignalCellularAlt
-                            else -> Icons.Outlined.SignalWifiOff
-                        }
-                        Icon(networkIcon, contentDescription = null, tint = if (status.hasNetwork) Ink else Muted, modifier = Modifier.size(17.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(status.networkTitle, color = Ink, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            Text(status.networkDetail, color = Muted, fontSize = 8.sp, maxLines = 1)
-                        }
-                    }
+            Row(
+                modifier = Modifier.weight(1.25f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val networkIcon = when {
+                    status.isWifi -> Icons.Outlined.Wifi
+                    status.isCellular -> Icons.Outlined.SignalCellularAlt
+                    else -> Icons.Outlined.SignalWifiOff
                 }
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    color = Canvas,
-                    shape = RoundedCornerShape(11.dp)
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 7.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            if (status.isCharging) Icons.Outlined.BatteryChargingFull else Icons.Outlined.BatteryFull,
-                            contentDescription = null,
-                            tint = if (status.isCharging) Color(0xFF238653) else Muted,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text("Baterai", color = Ink, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                            Text(status.batteryDetail, color = if (status.isCharging) Color(0xFF238653) else Muted, fontSize = 8.sp, maxLines = 1)
-                        }
-                    }
+                Icon(
+                    networkIcon,
+                    contentDescription = "Jaringan",
+                    tint = if (status.hasNetwork) Ink else Muted,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(7.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(status.networkTitle, color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(status.networkDetail, color = Muted, fontSize = 8.sp, maxLines = 1)
                 }
-                Surface(
-                    modifier = Modifier.weight(0.9f),
-                    color = Canvas,
-                    shape = RoundedCornerShape(11.dp)
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 7.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Outlined.Smartphone,
-                            contentDescription = null,
-                            tint = if (status.screenOn) Color(0xFF238653) else Muted,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text("Layar", color = Ink, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                if (status.screenOn) "Aktif" else "Mati",
-                                color = if (status.screenOn) Color(0xFF238653) else Muted,
-                                fontSize = 8.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
+            }
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    if (status.isCharging) Icons.Outlined.BatteryChargingFull else Icons.Outlined.BatteryFull,
+                    contentDescription = if (status.isCharging) "Sedang mengisi daya" else "Baterai",
+                    tint = if (status.isCharging) Color(0xFF278653) else Muted,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Baterai", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        status.batteryDetail,
+                        color = if (status.isCharging) Color(0xFF278653) else Muted,
+                        fontSize = 8.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.weight(0.8f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Outlined.Smartphone,
+                    contentDescription = "Status layar",
+                    tint = if (status.screenOn) Ink else Muted,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Layar", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (status.screenOn) "Aktif" else "Mati",
+                        color = if (status.screenOn) Ink else Muted,
+                        fontSize = 8.sp,
+                        maxLines = 1
+                    )
                 }
             }
         }
