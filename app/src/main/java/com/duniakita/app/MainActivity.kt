@@ -16,6 +16,8 @@ import androidx.compose.material.icons.outlined.GroupAdd
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -23,6 +25,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.viewinterop.AndroidView
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -69,19 +74,24 @@ private fun DuniaKitaApp() {
             Scaffold(
                 containerColor = Canvas,
                 bottomBar = {
-                    NavigationBar(containerColor = White, contentColor = Ink) {
-                        val tabs = listOf("Beranda", "Ruang", "Kenangan", "Pet", "Tanggal")
+                    NavigationBar(
+                        modifier = Modifier.height(76.dp),
+                        containerColor = White,
+                        contentColor = Ink,
+                        tonalElevation = 8.dp
+                    ) {
+                        val tabs = listOf("Beranda", "Peta", "Ruang", "Kenangan", "Lainnya")
                         val icons = listOf(
-                            Icons.Outlined.Home, Icons.Outlined.Link,
-                            Icons.Outlined.PhotoLibrary, Icons.Outlined.Pets,
-                            Icons.Outlined.CalendarMonth
+                            Icons.Outlined.Home, Icons.Outlined.Map, Icons.Outlined.Link,
+                            Icons.Outlined.PhotoLibrary, Icons.Outlined.MoreHoriz
                         )
                         tabs.forEachIndexed { index, label ->
                             NavigationBarItem(
                                 selected = selectedTab == index,
                                 onClick = { selectedTab = index },
-                                icon = { Icon(icons[index], contentDescription = label) },
-                                label = { Text(label, fontSize = 9.sp) },
+                                alwaysShowLabel = true,
+                                icon = { Icon(icons[index], contentDescription = label, modifier = Modifier.size(21.dp)) },
+                                label = { Text(label, fontSize = 10.sp, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = Ink, selectedTextColor = Ink,
                                     indicatorColor = SoftGray, unselectedIconColor = Muted,
@@ -94,7 +104,8 @@ private fun DuniaKitaApp() {
             ) { padding ->
                 when (selectedTab) {
                     0 -> HomeScreen(displayName, roomMessage, Modifier.padding(padding))
-                    1 -> PairScreen(
+                    1 -> MapScreen(Modifier.padding(padding))
+                    2 -> PairScreen(
                         modifier = Modifier.padding(padding),
                         inviteCode = inviteCode,
                         joinCode = joinCode,
@@ -112,12 +123,67 @@ private fun DuniaKitaApp() {
                             }
                         }
                     )
-                    2 -> SimpleScreen("Kenangan", "Simpan foto dan cerita yang ingin kamu ingat.", Icons.Outlined.PhotoLibrary, Modifier.padding(padding))
-                    3 -> SimpleScreen("Teman kecil", "Rawat hewan virtual dan bangun momen bersama.", Icons.Outlined.Pets, Modifier.padding(padding))
-                    else -> SimpleScreen("Tanggal spesial", "Simpan hari penting agar tidak terlewat.", Icons.Outlined.CalendarMonth, Modifier.padding(padding))
+                    3 -> SimpleScreen("Kenangan", "Simpan foto dan cerita yang ingin kamu ingat.", Icons.Outlined.PhotoLibrary, Modifier.padding(padding))
+                    else -> MoreScreen(Modifier.padding(padding))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MapScreen(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().background(Canvas)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Text("PETA BERSAMA", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+            Spacer(Modifier.height(5.dp))
+            Text("Jelajahi dunia.", color = Ink, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
+            Text("Peta OpenStreetMap. Berbagi lokasi belum diaktifkan.", color = Muted, fontSize = 11.sp)
+        }
+        AndroidView(
+            modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, bottom = 12.dp).clip(RoundedCornerShape(22.dp)),
+            factory = { context ->
+                WebView(context).apply {
+                    webViewClient = WebViewClient()
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    loadDataWithBaseURL(
+                        "https://www.openstreetmap.org/",
+                        """
+                        <!doctype html><html><head>
+                        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+                        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+                        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                        <style>html,body,#map{height:100%;width:100%;margin:0;background:#f2f1ed}.leaflet-control-attribution{font-size:9px}</style>
+                        </head><body><div id="map"></div><script>
+                        const map=L.map('map').setView([-2.5,118],5);
+                        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+                          maxZoom:19, attribution:'&copy; OpenStreetMap contributors'
+                        }).addTo(map);
+                        </script></body></html>
+                        """.trimIndent(),
+                        "text/html",
+                        "UTF-8",
+                        null
+                    )
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun MoreScreen(modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxSize().background(Canvas).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        Text("LAINNYA", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+        Text("Ruang kalian.", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Fitur tambahan dikumpulkan di sini supaya navigasi utama tetap sederhana.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+        FeatureCard("Teman kecil", "Rawat hewan virtual bersama", Icons.Outlined.Pets, SoftGray, Modifier.fillMaxWidth())
+        FeatureCard("Tanggal spesial", "Simpan hari penting kalian", Icons.Outlined.CalendarMonth, Color(0xFFEDEBE7), Modifier.fillMaxWidth())
     }
 }
 
