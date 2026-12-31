@@ -1287,8 +1287,8 @@ private fun MapScreen(
                 .fillMaxWidth()
                 .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp)
                 .clip(RoundedCornerShape(22.dp)),
-            factory = { context ->
-                WebView(context).apply {
+            factory = { viewContext ->
+                WebView(viewContext).apply {
                     setBackgroundColor(android.graphics.Color.rgb(246, 245, 242))
                     settings.apply {
                         javaScriptEnabled = true
@@ -1303,16 +1303,6 @@ private fun MapScreen(
                     }
                     webChromeClient = WebChromeClient()
                     webViewClient = object : WebViewClient() {
-                        override fun onPageFinished(view: WebView, url: String) {
-                            super.onPageFinished(view, url)
-                            view.postDelayed({
-                                view.evaluateJavascript(
-                                    "document.documentElement.style.height='100%';document.body.style.height='100%';",
-                                    null
-                                )
-                            }, 250)
-                        }
-
                         override fun onReceivedError(
                             view: WebView,
                             request: android.webkit.WebResourceRequest,
@@ -1323,12 +1313,12 @@ private fun MapScreen(
                                 view.loadDataWithBaseURL(
                                     "https://maps.google.com/",
                                     """
-                                    <!doctype html><html><head>
+                                    <!doctype html><html lang="id"><head>
                                     <meta name="viewport" content="width=device-width, initial-scale=1">
                                     <style>
-                                      body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;
-                                      padding:24px;box-sizing:border-box;background:#f6f5f2;color:#202124;
-                                      font:14px Arial,sans-serif;text-align:center}
+                                      html,body{margin:0;width:100%;height:100%;background:#f6f5f2}
+                                      body{display:flex;align-items:center;justify-content:center;padding:24px;
+                                      box-sizing:border-box;color:#202124;font:14px Arial,sans-serif;text-align:center}
                                       a{display:inline-block;margin-top:14px;padding:11px 16px;border-radius:12px;
                                       background:#202124;color:white;text-decoration:none}
                                     </style></head><body><div>
@@ -1353,11 +1343,40 @@ private fun MapScreen(
                 val targetUrl = "https://maps.google.com/maps?q=$latitude,$longitude&z=$zoom&output=embed"
                 if (webView.tag != targetUrl) {
                     webView.tag = targetUrl
-                    webView.loadUrl(targetUrl)
+                    // Google Maps Embed must be embedded in an iframe, not loaded as the WebView top-level URL.
+                    val html = """
+                        <!doctype html>
+                        <html lang="id">
+                        <head>
+                          <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+                          <style>
+                            html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#f6f5f2; }
+                            iframe { display:block; width:100%; height:100%; border:0; }
+                          </style>
+                        </head>
+                        <body>
+                          <iframe
+                            title="Peta Google Maps Dunia Kita"
+                            src="$targetUrl"
+                            width="100%"
+                            height="100%"
+                            style="border:0"
+                            loading="eager"
+                            allowfullscreen>
+                          </iframe>
+                        </body>
+                        </html>
+                    """.trimIndent()
+                    webView.loadDataWithBaseURL(
+                        "https://maps.google.com/",
+                        html,
+                        "text/html",
+                        "UTF-8",
+                        null
+                    )
                 }
             }
         )
-
     }
 }
 @Composable
