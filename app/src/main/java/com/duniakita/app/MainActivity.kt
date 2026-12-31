@@ -401,7 +401,7 @@ private fun MapScreen(
                     val latitude = current.latitude
                     val longitude = current.longitude
                     webView.evaluateJavascript(
-                        "if(window.dkSetUserLocation){window.dkSetUserLocation($latitude,$longitude);}",
+                        "(function applyLocation(){if(window.dkSetUserLocation){window.dkSetUserLocation($latitude,$longitude);}else{setTimeout(applyLocation,500);}})();",
                         null
                     )
                 }
