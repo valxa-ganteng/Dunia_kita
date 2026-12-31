@@ -136,13 +136,14 @@ private fun daysUntilNextSpecialDate(dateMillis: Long): Long {
     }
     val source = java.util.Calendar.getInstance().apply { timeInMillis = dateMillis }
     val next = java.util.Calendar.getInstance().apply {
+        clear()
         set(java.util.Calendar.YEAR, today.get(java.util.Calendar.YEAR))
         set(java.util.Calendar.MONTH, source.get(java.util.Calendar.MONTH))
-        set(java.util.Calendar.DAY_OF_MONTH, source.get(java.util.Calendar.DAY_OF_MONTH))
-        set(java.util.Calendar.HOUR_OF_DAY, 0)
-        set(java.util.Calendar.MINUTE, 0)
-        set(java.util.Calendar.SECOND, 0)
-        set(java.util.Calendar.MILLISECOND, 0)
+        set(java.util.Calendar.DAY_OF_MONTH, 1)
+        set(
+            java.util.Calendar.DAY_OF_MONTH,
+            minOf(source.get(java.util.Calendar.DAY_OF_MONTH), getActualMaximum(java.util.Calendar.DAY_OF_MONTH))
+        )
     }
     if (next.before(today)) next.add(java.util.Calendar.YEAR, 1)
     return ((next.timeInMillis - today.timeInMillis) / 86_400_000L).coerceAtLeast(0L)
@@ -1225,13 +1226,10 @@ private fun SpecialDatesDialog(
                             context,
                             { _, year, month, day ->
                                 selectedDate = java.util.Calendar.getInstance().apply {
+                                    clear()
                                     set(java.util.Calendar.YEAR, year)
                                     set(java.util.Calendar.MONTH, month)
                                     set(java.util.Calendar.DAY_OF_MONTH, day)
-                                    set(java.util.Calendar.HOUR_OF_DAY, 0)
-                                    set(java.util.Calendar.MINUTE, 0)
-                                    set(java.util.Calendar.SECOND, 0)
-                                    set(java.util.Calendar.MILLISECOND, 0)
                                 }.timeInMillis
                                 message = ""
                             },
