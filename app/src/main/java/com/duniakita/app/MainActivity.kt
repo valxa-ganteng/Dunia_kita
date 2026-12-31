@@ -98,6 +98,56 @@ private data class MemoryEntry(
     val date: String
 )
 
+private data class SpecialDateEntry(val title: String, val dateMillis: Long)
+
+private const val SPECIAL_DATES_PREFS = "dunia_kita_special_dates"
+private const val SPECIAL_DATES_KEY = "saved_dates"
+
+private fun loadSpecialDates(context: Context): List<SpecialDateEntry> = try {
+    val raw = context.getSharedPreferences(SPECIAL_DATES_PREFS, Context.MODE_PRIVATE)
+        .getString(SPECIAL_DATES_KEY, "[]") ?: "[]"
+    val array = JSONArray(raw)
+    List(array.length()) { index ->
+        val item = array.getJSONObject(index)
+        SpecialDateEntry(item.optString("title"), item.optLong("dateMillis"))
+    }.filter { it.title.isNotBlank() && it.dateMillis > 0L }
+} catch (_: Exception) {
+    emptyList()
+}
+
+private fun persistSpecialDates(context: Context, items: List<SpecialDateEntry>) {
+    val array = JSONArray()
+    items.forEach { item ->
+        array.put(JSONObject().put("title", item.title).put("dateMillis", item.dateMillis))
+    }
+    context.getSharedPreferences(SPECIAL_DATES_PREFS, Context.MODE_PRIVATE)
+        .edit().putString(SPECIAL_DATES_KEY, array.toString()).apply()
+}
+
+private fun formatSpecialDate(dateMillis: Long): String =
+    SimpleDateFormat("dd MMMM yyyy", Locale("id", "ID")).format(Date(dateMillis))
+
+private fun daysUntilNextSpecialDate(dateMillis: Long): Long {
+    val today = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.HOUR_OF_DAY, 0)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }
+    val source = java.util.Calendar.getInstance().apply { timeInMillis = dateMillis }
+    val next = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.YEAR, today.get(java.util.Calendar.YEAR))
+        set(java.util.Calendar.MONTH, source.get(java.util.Calendar.MONTH))
+        set(java.util.Calendar.DAY_OF_MONTH, source.get(java.util.Calendar.DAY_OF_MONTH))
+        set(java.util.Calendar.HOUR_OF_DAY, 0)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }
+    if (next.before(today)) next.add(java.util.Calendar.YEAR, 1)
+    return ((next.timeInMillis - today.timeInMillis) / 86_400_000L).coerceAtLeast(0L)
+}
+
 private const val MEMORY_PREFS = "dunia_kita_memories"
 private const val MEMORY_KEY = "saved_items"
 
@@ -478,6 +528,8 @@ private fun DuniaKitaApp() {
     var deviceLocation by remember { mutableStateOf<Location?>(null) }
     var locationMessage by rememberSaveable { mutableStateOf("Lokasi belum diaktifkan.") }
     var savedMemories by remember { mutableStateOf(loadSavedMemories(context)) }
+    var specialDates by remember { mutableStateOf(loadSpecialDates(context)) }
+    var showSpecialDates by rememberSaveable { mutableStateOf(false) }
     var draftPhotoUris by remember { mutableStateOf<List<String>>(emptyList()) }
     var memoryStory by rememberSaveable { mutableStateOf("") }
     var memoryDate by rememberSaveable { mutableStateOf(currentMemoryDate()) }
@@ -768,6 +820,8 @@ private fun DuniaKitaApp() {
                         bio = profileBio,
                         avatarPath = profileImagePath,
                         imageLoader = profileImageLoader,
+                        specialDateCount = specialDates.size,
+                        onOpenSpecialDates = { showSpecialDates = true },
                         onEditProfile = {
                             editingName = displayName
                             editingBio = profileBio
@@ -892,6 +946,20 @@ private fun DuniaKitaApp() {
                     }
                     draftProfileImagePath = path
                     showGiphyPicker = false
+                }
+            )
+        }
+        if (showSpecialDates) {
+            SpecialDatesDialog(
+                items = specialDates,
+                onDismiss = { showSpecialDates = false },
+                onAdd = { entry ->
+                    specialDates = (specialDates + entry).sortedBy { daysUntilNextSpecialDate(it.dateMillis) }
+                    persistSpecialDates(context, specialDates)
+                },
+                onDelete = { entry ->
+                    specialDates = specialDates.filterNot { it == entry }
+                    persistSpecialDates(context, specialDates)
                 }
             )
         }
@@ -1029,6 +1097,8 @@ private fun MoreScreen(
     bio: String,
     avatarPath: String,
     imageLoader: ImageLoader,
+    specialDateCount: Int,
+    onOpenSpecialDates: () -> Unit,
     onEditProfile: () -> Unit
 ) {
     Column(
@@ -1066,7 +1136,14 @@ private fun MoreScreen(
         Text("MENU", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FeatureCard("Teman kecil", "Segera hadir", Icons.Outlined.Pets, SoftGray, Modifier.weight(1f))
-            FeatureCard("Tanggal spesial", "Segera hadir", Icons.Outlined.CalendarMonth, Color(0xFFEDEBE7), Modifier.weight(1f))
+            FeatureCard(
+                "Tanggal spesial",
+                if (specialDateCount == 0) "Buat hitung mundur" else "$specialDateCount momen tersimpan",
+                Icons.Outlined.CalendarMonth,
+                Color(0xFFEDEBE7),
+                Modifier.weight(1f),
+                onClick = onOpenSpecialDates
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FeatureCard("Kenangan", "Album privat", Icons.Outlined.PhotoLibrary, Color(0xFFEDEBE7), Modifier.weight(1f))
@@ -1098,6 +1175,162 @@ private fun MoreScreen(
         }
     }
 }
+@Composable
+private fun SpecialDatesDialog(
+    items: List<SpecialDateEntry>,
+    onDismiss: () -> Unit,
+    onAdd: (SpecialDateEntry) -> Unit,
+    onDelete: (SpecialDateEntry) -> Unit
+) {
+    val context = LocalContext.current
+    var title by rememberSaveable { mutableStateOf("") }
+    var selectedDate by rememberSaveable { mutableStateOf<Long?>(null) }
+    var message by rememberSaveable { mutableStateOf("") }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 680.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = White
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(17.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Tanggal spesial", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Simpan momen yang ingin kalian ingat.", color = Muted, fontSize = 10.sp)
+                    }
+                    TextButton(onClick = onDismiss) { Text("Tutup", color = Muted) }
+                }
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it.take(40) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Nama momen") },
+                    placeholder = { Text("Contoh: Hari jadi") },
+                    shape = RoundedCornerShape(13.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Ink,
+                        unfocusedBorderColor = Line,
+                        cursorColor = Ink
+                    )
+                )
+                OutlinedButton(
+                    onClick = {
+                        val initial = java.util.Calendar.getInstance()
+                        android.app.DatePickerDialog(
+                            context,
+                            { _, year, month, day ->
+                                selectedDate = java.util.Calendar.getInstance().apply {
+                                    set(java.util.Calendar.YEAR, year)
+                                    set(java.util.Calendar.MONTH, month)
+                                    set(java.util.Calendar.DAY_OF_MONTH, day)
+                                    set(java.util.Calendar.HOUR_OF_DAY, 0)
+                                    set(java.util.Calendar.MINUTE, 0)
+                                    set(java.util.Calendar.SECOND, 0)
+                                    set(java.util.Calendar.MILLISECOND, 0)
+                                }.timeInMillis
+                                message = ""
+                            },
+                            initial.get(java.util.Calendar.YEAR),
+                            initial.get(java.util.Calendar.MONTH),
+                            initial.get(java.util.Calendar.DAY_OF_MONTH)
+                        ).show()
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(13.dp),
+                    border = BorderStroke(1.dp, Line)
+                ) {
+                    Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = Ink, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(selectedDate?.let { formatSpecialDate(it) } ?: "Pilih tanggal", color = Ink, fontSize = 11.sp)
+                }
+                Button(
+                    onClick = {
+                        val date = selectedDate
+                        if (title.isBlank() || date == null) {
+                            message = "Isi nama momen dan pilih tanggal."
+                        } else {
+                            onAdd(SpecialDateEntry(title.trim(), date))
+                            title = ""
+                            selectedDate = null
+                            message = "Tanggal berhasil disimpan di perangkat ini."
+                        }
+                    },
+                    enabled = title.isNotBlank() && selectedDate != null,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(13.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Ink,
+                        disabledContainerColor = SoftGray,
+                        disabledContentColor = Muted
+                    )
+                ) {
+                    Text("Simpan tanggal", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+                if (message.isNotBlank()) Text(message, color = Muted, fontSize = 10.sp)
+                Divider(color = Line)
+                Text("MOMEN TERSIMPAN", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                if (items.isEmpty()) {
+                    Text(
+                        "Belum ada tanggal. Tambahkan hari penting agar hitung mundurnya muncul di sini.",
+                        color = Muted,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        items(items.sortedBy { daysUntilNextSpecialDate(it.dateMillis) }) { item ->
+                            val days = daysUntilNextSpecialDate(item.dateMillis)
+                            Surface(
+                                color = Canvas,
+                                shape = RoundedCornerShape(13.dp),
+                                border = BorderStroke(1.dp, Line)
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(item.title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        Text(formatSpecialDate(item.dateMillis), color = Muted, fontSize = 9.sp)
+                                        Text(
+                                            when (days) {
+                                                0L -> "Hari ini"
+                                                1L -> "Besok"
+                                                else -> "$days hari lagi"
+                                            },
+                                            color = Ink,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                    IconButton(onClick = { onDelete(item) }, modifier = Modifier.size(34.dp)) {
+                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus tanggal", tint = Muted, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Text(
+                    "Disimpan secara lokal di perangkat ini, belum tersinkron ke perangkat lain.",
+                    color = Muted,
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun WelcomeScreen(name: String, onNameChange: (String) -> Unit, onContinue: () -> Unit) {
     BoxWithConstraints(
@@ -1486,8 +1719,19 @@ private fun ConnectionMark(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun FeatureCard(title: String, subtitle: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = color)) {
+private fun FeatureCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    color: Color,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
+    Card(
+        modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = color)
+    ) {
         Column(Modifier.fillMaxWidth().padding(15.dp)) {
             Icon(icon, contentDescription = title, tint = Ink, modifier = Modifier.size(25.dp))
             Spacer(Modifier.height(12.dp))
