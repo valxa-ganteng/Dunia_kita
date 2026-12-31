@@ -146,8 +146,8 @@ private fun readDeviceStatus(context: Context): DeviceStatus {
                     null
                 }
             } else null
-            networkDetail = listOfNotNull(
-                ssid,
+            networkDetail = listOf(
+                ssid ?: "Nama Wi-Fi tidak tersedia",
                 if (hasInternet) "Online" else "Tanpa internet"
             ).joinToString(" · ")
         }
