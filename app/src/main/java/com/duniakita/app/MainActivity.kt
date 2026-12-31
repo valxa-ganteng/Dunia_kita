@@ -81,6 +81,13 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -266,80 +273,104 @@ private fun rememberDeviceStatus(context: Context): DeviceStatus {
 
 @Composable
 private fun DeviceStatusPanel(status: DeviceStatus, modifier: Modifier = Modifier) {
+    val pulse = rememberInfiniteTransition(label = "chargePulse")
+    val chargeAlpha by pulse.animateFloat(
+        initialValue = 0.68f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "chargeAlpha"
+    )
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = White,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, Line)
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, Line),
+        shadowElevation = 1.dp
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.weight(1.25f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val networkIcon = when {
-                    status.isWifi -> Icons.Outlined.Wifi
-                    status.isCellular -> Icons.Outlined.SignalCellularAlt
-                    else -> Icons.Outlined.SignalWifiOff
-                }
-                Icon(
-                    networkIcon,
-                    contentDescription = "Jaringan",
-                    tint = if (status.hasNetwork) Ink else Muted,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(7.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(status.networkTitle, color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Text(status.networkDetail, color = Muted, fontSize = 8.sp, maxLines = 1)
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("STATUS PERANGKAT", color = Muted, fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.25.sp)
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.size(6.dp).clip(CircleShape)
+                    .background(if (status.hasNetwork) Color(0xFF398A68) else Muted))
+                Spacer(Modifier.width(5.dp))
+                Text(if (status.hasNetwork) "TERHUBUNG" else "OFFLINE",
+                    color = Muted, fontSize = 8.sp, fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.35.sp)
             }
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    if (status.isCharging) Icons.Outlined.BatteryChargingFull else Icons.Outlined.BatteryFull,
-                    contentDescription = if (status.isCharging) "Sedang mengisi daya" else "Baterai",
-                    tint = if (status.isCharging) Color(0xFF278653) else Muted,
-                    modifier = Modifier.size(17.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Baterai", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        status.batteryDetail,
-                        color = if (status.isCharging) Color(0xFF278653) else Muted,
-                        fontSize = 8.sp,
-                        maxLines = 1
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1.25f), verticalAlignment = Alignment.CenterVertically) {
+                    StatusIconTile(
+                        icon = when {
+                            status.isWifi -> Icons.Outlined.Wifi
+                            status.isCellular -> Icons.Outlined.SignalCellularAlt
+                            else -> Icons.Outlined.SignalWifiOff
+                        },
+                        tint = if (status.hasNetwork) Ink else Muted
                     )
+                    Spacer(Modifier.width(8.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(status.networkTitle, color = Ink, fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(status.networkDetail, color = Muted, fontSize = 8.sp, maxLines = 1)
+                    }
                 }
-            }
-            Row(
-                modifier = Modifier.weight(0.8f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Outlined.Smartphone,
-                    contentDescription = "Status layar",
-                    tint = if (status.screenOn) Ink else Muted,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Layar", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        if (status.screenOn) "Aktif" else "Mati",
-                        color = if (status.screenOn) Ink else Muted,
-                        fontSize = 8.sp,
-                        maxLines = 1
+                Box(Modifier.width(1.dp).height(30.dp).background(Line))
+                Row(Modifier.weight(1f).padding(horizontal = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    StatusIconTile(
+                        icon = if (status.isCharging) Icons.Outlined.BatteryChargingFull else Icons.Outlined.BatteryFull,
+                        tint = if (status.isCharging) Color(0xFF278653) else Muted,
+                        background = if (status.isCharging) Color(0xFFEAF4EE) else Canvas,
+                        alpha = if (status.isCharging) chargeAlpha else 1f
                     )
+                    Spacer(Modifier.width(7.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Baterai", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        Text(status.batteryDetail, color = if (status.isCharging) Color(0xFF278653) else Muted,
+                            fontSize = 8.sp, maxLines = 1)
+                    }
+                }
+                Box(Modifier.width(1.dp).height(30.dp).background(Line))
+                Row(Modifier.weight(0.78f).padding(start = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    StatusIconTile(icon = Icons.Outlined.Smartphone,
+                        tint = if (status.screenOn) Ink else Muted,
+                        background = if (status.screenOn) Canvas else SoftGray)
+                    Spacer(Modifier.width(7.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Layar", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (status.screenOn) "Aktif" else "Mati",
+                            color = if (status.screenOn) Ink else Muted, fontSize = 8.sp, maxLines = 1)
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun StatusIconTile(
+    icon: ImageVector,
+    tint: Color,
+    background: Color = Canvas,
+    alpha: Float = 1f
+) {
+    Surface(
+        shape = RoundedCornerShape(11.dp),
+        color = background,
+        modifier = Modifier.size(34.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = tint,
+                modifier = Modifier.size(17.dp).graphicsLayer(alpha = alpha))
         }
     }
 }
@@ -954,7 +985,7 @@ private fun DuniaKitaApp() {
                         windowInsets = NavigationBarDefaults.windowInsets,
                         containerColor = White,
                         contentColor = Ink,
-                        tonalElevation = 3.dp
+                        tonalElevation = 0.dp
                     ) {
                         val tabs = listOf("Beranda", "Peta", "Ruang", "Kenangan", "Lainnya")
                         val icons = listOf(
