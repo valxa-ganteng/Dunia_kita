@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BatteryFull
 import androidx.compose.material.icons.outlined.Smartphone
 import android.content.Context
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
@@ -26,6 +27,7 @@ import android.os.Bundle
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -88,6 +90,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -371,6 +374,87 @@ private fun StatusIconTile(
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = tint,
                 modifier = Modifier.size(17.dp).graphicsLayer(alpha = alpha))
+        }
+    }
+}
+
+
+private const val BACKGROUND_STYLE_PREF = "background_style"
+
+private fun fetchOpenMeteoRain(latitude: Double, longitude: Double): Boolean {
+    val url = URL("https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&current=precipitation,rain,showers,weather_code&timezone=auto")
+    val connection = (url.openConnection() as HttpURLConnection).apply {
+        connectTimeout = 8000
+        readTimeout = 8000
+        requestMethod = "GET"
+    }
+    return try {
+        val body = connection.inputStream.bufferedReader().use { it.readText() }
+        val current = JSONObject(body).optJSONObject("current") ?: return false
+        current.optDouble("precipitation", 0.0) > 0.05 ||
+            current.optDouble("rain", 0.0) > 0.05 ||
+            current.optDouble("showers", 0.0) > 0.05 ||
+            current.optInt("weather_code", 0) in 51..99
+    } catch (_: Exception) {
+        false
+    } finally {
+        connection.disconnect()
+    }
+}
+
+@Composable
+private fun AnimatedAppBackground(style: String, automaticRain: Boolean) {
+    val transition = rememberInfiniteTransition(label = "appBackgroundMotion")
+    val phase by transition.animateFloat(
+        initialValue = 0f, targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(5200, easing = androidx.compose.animation.core.LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "backgroundPhase"
+    )
+    val rainEnabled = style == "RAIN_3D" || (style == "AUTO_RAIN" && automaticRain)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        when (style) {
+            "RAY" -> repeat(7) { index ->
+                val x = size.width * (0.08f + index * 0.16f)
+                val drift = phase * size.width * 0.08f
+                drawLine(
+                    Color(0xFF9CA3AA).copy(alpha = 0.12f),
+                    Offset(x + drift, 0f),
+                    Offset(x - size.height * 0.22f + drift, size.height),
+                    strokeWidth = size.width * 0.045f
+                )
+            }
+            "BOKEH" -> repeat(22) { index ->
+                val x = size.width * (((index * 37) % 97) / 100f)
+                val y = size.height * (((index * 53) % 93) / 100f)
+                val radius = (8 + (index * 11 % 26)).toFloat()
+                val breathe = 0.75f + 0.25f * kotlin.math.sin(phase * 6.283f + index)
+                drawCircle(
+                    Color(0xFF9AA2AA).copy(alpha = 0.055f * breathe),
+                    radius * breathe,
+                    Offset(x, y)
+                )
+            }
+        }
+        if (rainEnabled) {
+            repeat(64) { index ->
+                val x = size.width * (((index * 29) % 101) / 100f)
+                val baseY = size.height * (((index * 47) % 103) / 100f)
+                val travel = (phase * size.height * 1.8f + index * 31f) % (size.height + 70f)
+                val y = (baseY + travel) % (size.height + 70f) - 35f
+                drawLine(
+                    Color(0xFF8796A4).copy(alpha = 0.22f),
+                    Offset(x, y), Offset(x - 4.5f, y + 23f + (index % 4) * 3f),
+                    strokeWidth = 1.25f
+                )
+            }
+            repeat(8) { index ->
+                val x = size.width * (((index * 17) % 91 + 5) / 100f)
+                val y = size.height * (((index * 31) % 89 + 5) / 100f)
+                drawCircle(Color(0xFF8796A4).copy(alpha = 0.07f), 3.5f + (index % 3), Offset(x, y))
+            }
         }
     }
 }
@@ -695,7 +779,7 @@ private fun GiphyPickerDialog(
                             Row(
                                 Modifier.fillMaxWidth()
                                     .clip(RoundedCornerShape(13.dp))
-                                    .background(Canvas)
+                                    .background(Color.Transparent)
                                     .clickable {
                                         scope.launch {
                                             loading = true
@@ -806,6 +890,9 @@ private fun DuniaKitaApp() {
     }
     val coroutineScope = rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var backgroundStyle by rememberSaveable { mutableStateOf(profilePrefs.getString(BACKGROUND_STYLE_PREF, "BOKEH") ?: "BOKEH") }
+    var automaticRain by remember { mutableStateOf(false) }
+    var weatherStatus by remember { mutableStateOf("Menunggu lokasi untuk cuaca lokal.") }
     var inviteCode by rememberSaveable { mutableStateOf("") }
     var joinCode by rememberSaveable { mutableStateOf("") }
     var roomMessage by rememberSaveable { mutableStateOf("Belum ada ruang yang terhubung.") }
@@ -954,8 +1041,48 @@ private fun DuniaKitaApp() {
             }
         }
     }
+
+    LaunchedEffect(backgroundStyle, deviceLocation?.latitude, deviceLocation?.longitude) {
+        if (backgroundStyle == "AUTO_RAIN") {
+            val currentLocation = deviceLocation
+            if (currentLocation == null) {
+                automaticRain = false
+                weatherStatus = "Izinkan lokasi agar hujan mengikuti cuaca sekitar."
+            } else {
+                weatherStatus = "Memeriksa cuaca dari Open-Meteo…"
+                val raining = withContext(Dispatchers.IO) {
+                    fetchOpenMeteoRain(currentLocation.latitude, currentLocation.longitude)
+                }
+                automaticRain = raining
+                weatherStatus = if (raining) "Cuaca sekitar terdeteksi hujan." else "Tidak terdeteksi hujan saat ini."
+            }
+        } else {
+            automaticRain = false
+            weatherStatus = "Efek latar dipilih manual."
+        }
+    }
+
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     LaunchedEffect(Unit) { updateInfo = UpdateManager.checkForUpdate(context) }
+
+
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    SideEffect {
+        val window = (hostView.context as? Activity)?.window
+        if (window != null) {
+            val barColor = android.graphics.Color.rgb(246, 245, 242)
+            window.statusBarColor = barColor
+            window.navigationBarColor = barColor
+            window.decorView.systemUiVisibility =
+                window.decorView.systemUiVisibility or
+                    android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
+                    android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isStatusBarContrastEnforced = false
+                window.isNavigationBarContrastEnforced = false
+            }
+        }
+    }
 
     MaterialTheme(colorScheme = lightColorScheme(
         primary = Ink, background = Canvas, surface = White,
@@ -977,13 +1104,15 @@ private fun DuniaKitaApp() {
                 }
             )
         } else {
-            Scaffold(
-                containerColor = Canvas,
+            Box(Modifier.fillMaxSize().background(Canvas)) {
+                AnimatedAppBackground(backgroundStyle, automaticRain)
+                Scaffold(
+                containerColor = Color.Transparent,
                 bottomBar = {
                     NavigationBar(
                         modifier = Modifier.fillMaxWidth(),
                         windowInsets = NavigationBarDefaults.windowInsets,
-                        containerColor = White,
+                        containerColor = Color.Transparent,
                         contentColor = Ink,
                         tonalElevation = 0.dp
                     ) {
@@ -1105,6 +1234,12 @@ private fun DuniaKitaApp() {
                         avatarPath = profileImagePath,
                         imageLoader = profileImageLoader,
                         specialDateCount = specialDates.size,
+                        backgroundStyle = backgroundStyle,
+                        weatherStatus = weatherStatus,
+                        onBackgroundStyleChange = { style ->
+                            backgroundStyle = style
+                            profilePrefs.edit().putString(BACKGROUND_STYLE_PREF, style).apply()
+                        },
                         onOpenSpecialDates = { showSpecialDates = true },
                         onEditProfile = {
                             editingName = displayName
@@ -1114,6 +1249,7 @@ private fun DuniaKitaApp() {
                         }
                     )
                 }
+            }
             }
         }
         if (showProfileEditor) {
@@ -1465,6 +1601,9 @@ private fun MoreScreen(
     avatarPath: String,
     imageLoader: ImageLoader,
     specialDateCount: Int,
+    backgroundStyle: String,
+    weatherStatus: String,
+    onBackgroundStyleChange: (String) -> Unit,
     onOpenSpecialDates: () -> Unit,
     onEditProfile: () -> Unit
 ) {
@@ -1496,6 +1635,50 @@ private fun MoreScreen(
                 }
                 TextButton(onClick = onEditProfile, contentPadding = PaddingValues(horizontal = 8.dp)) {
                     Text("Edit", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+
+        Surface(
+            color = White, shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, Line)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Latar aplikasi", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Efek bergerak halus · tersimpan otomatis", color = Muted, fontSize = 9.sp)
+                    }
+                    Text("VISUAL", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                }
+                val backgroundOptions = listOf(
+                    "RAY" to "Ray", "BOKEH" to "Bokeh",
+                    "AUTO_RAIN" to "Hujan otomatis", "RAIN_3D" to "Hujan 3D"
+                )
+                backgroundOptions.chunked(2).forEach { rowOptions ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowOptions.forEach { option ->
+                            val selected = backgroundStyle == option.first
+                            Surface(
+                                modifier = Modifier.weight(1f).clickable { onBackgroundStyleChange(option.first) },
+                                color = if (selected) Color(0xFFE9E8E4) else Color(0xFFF8F7F5),
+                                shape = RoundedCornerShape(11.dp),
+                                border = BorderStroke(1.dp, if (selected) Ink else Line)
+                            ) {
+                                Text(
+                                    (if (selected) "✓  " else "") + option.second,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                    color = Ink, fontSize = 10.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+                if (backgroundStyle == "AUTO_RAIN") {
+                    Text(weatherStatus, color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
                 }
             }
         }
