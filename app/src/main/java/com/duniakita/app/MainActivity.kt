@@ -106,6 +106,7 @@ import android.app.NotificationManager
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -407,54 +408,95 @@ private fun fetchOpenMeteoRain(latitude: Double, longitude: Double): Boolean {
 private fun AnimatedAppBackground(style: String, automaticRain: Boolean) {
     val transition = rememberInfiniteTransition(label = "appBackgroundMotion")
     val phase by transition.animateFloat(
-        initialValue = 0f, targetValue = 1f,
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(5200, easing = androidx.compose.animation.core.LinearEasing),
+            animation = tween(7200, easing = androidx.compose.animation.core.LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "backgroundPhase"
     )
     val rainEnabled = style == "RAIN_3D" || (style == "AUTO_RAIN" && automaticRain)
+
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        // Soft ambient highlights keep the background visible without competing with content.
+        val ambient = listOf(
+            Offset(size.width * (0.14f + phase * 0.05f), size.height * 0.18f),
+            Offset(size.width * (0.86f - phase * 0.04f), size.height * 0.48f),
+            Offset(size.width * 0.48f, size.height * (0.82f - phase * 0.03f))
+        )
+        ambient.forEachIndexed { index, center ->
+            val radius = size.width * (if (index == 1) 0.62f else 0.52f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF9BA6B0).copy(alpha = 0.12f),
+                        Color(0xFFB7BEC5).copy(alpha = 0.055f),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = radius
+                ),
+                radius = radius,
+                center = center
+            )
+        }
+
         when (style) {
-            "RAY" -> repeat(7) { index ->
-                val x = size.width * (0.08f + index * 0.16f)
-                val drift = phase * size.width * 0.08f
+            "RAY" -> repeat(8) { index ->
+                val x = size.width * (0.04f + index * 0.145f)
+                val drift = phase * size.width * 0.10f
                 drawLine(
-                    Color(0xFF9CA3AA).copy(alpha = 0.12f),
-                    Offset(x + drift, 0f),
-                    Offset(x - size.height * 0.22f + drift, size.height),
-                    strokeWidth = size.width * 0.045f
+                    color = Color(0xFF89939D).copy(alpha = 0.105f),
+                    start = Offset(x + drift, 0f),
+                    end = Offset(x - size.height * 0.20f + drift, size.height),
+                    strokeWidth = size.width * 0.035f
                 )
             }
-            "BOKEH" -> repeat(22) { index ->
+
+            "BOKEH" -> repeat(18) { index ->
                 val x = size.width * (((index * 37) % 97) / 100f)
-                val y = size.height * (((index * 53) % 93) / 100f)
-                val radius = (8 + (index * 11 % 26)).toFloat()
-                val breathe = 0.75f + 0.25f * kotlin.math.sin(phase * 6.283f + index)
+                val baseY = size.height * (((index * 53) % 93) / 100f)
+                val y = (baseY + phase * size.height * (if (index % 2 == 0) 0.035f else -0.025f) + size.height) % size.height
+                val radius = size.width * (0.025f + (index % 4) * 0.008f)
                 drawCircle(
-                    Color(0xFF9AA2AA).copy(alpha = 0.055f * breathe),
-                    radius * breathe,
-                    Offset(x, y)
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF87939E).copy(alpha = 0.17f),
+                            Color(0xFF9BA5AE).copy(alpha = 0.07f),
+                            Color.Transparent
+                        ),
+                        center = Offset(x, y),
+                        radius = radius * 2.8f
+                    ),
+                    radius = radius * 2.8f,
+                    center = Offset(x, y)
                 )
             }
         }
+
         if (rainEnabled) {
-            repeat(64) { index ->
+            repeat(78) { index ->
                 val x = size.width * (((index * 29) % 101) / 100f)
                 val baseY = size.height * (((index * 47) % 103) / 100f)
-                val travel = (phase * size.height * 1.8f + index * 31f) % (size.height + 70f)
-                val y = (baseY + travel) % (size.height + 70f) - 35f
+                val travel = (phase * size.height * 1.9f + index * 31f) % (size.height + 80f)
+                val y = (baseY + travel) % (size.height + 80f) - 40f
+                val depth = 0.65f + (index % 5) * 0.12f
                 drawLine(
-                    Color(0xFF8796A4).copy(alpha = 0.22f),
-                    Offset(x, y), Offset(x - 4.5f, y + 23f + (index % 4) * 3f),
-                    strokeWidth = 1.25f
+                    color = Color(0xFF718392).copy(alpha = 0.20f * depth),
+                    start = Offset(x, y),
+                    end = Offset(x - 4.5f * depth, y + 24f * depth),
+                    strokeWidth = 1.0f + depth * 0.45f
                 )
             }
-            repeat(8) { index ->
+            repeat(12) { index ->
                 val x = size.width * (((index * 17) % 91 + 5) / 100f)
                 val y = size.height * (((index * 31) % 89 + 5) / 100f)
-                drawCircle(Color(0xFF8796A4).copy(alpha = 0.07f), 3.5f + (index % 3), Offset(x, y))
+                drawCircle(
+                    color = Color(0xFF8796A4).copy(alpha = 0.085f),
+                    radius = 3.5f + (index % 3),
+                    center = Offset(x, y)
+                )
             }
         }
     }
@@ -1120,32 +1162,76 @@ private fun DuniaKitaApp() {
                 Scaffold(
                 containerColor = Color.Transparent,
                 bottomBar = {
-                    NavigationBar(
-                        modifier = Modifier.fillMaxWidth(),
-                        windowInsets = NavigationBarDefaults.windowInsets,
-                        containerColor = Color.Transparent,
-                        contentColor = Ink,
-                        tonalElevation = 0.dp
-                    ) {
-                        val tabs = listOf("Beranda", "Peta", "Ruang", "Kenangan", "Lainnya")
-                        val icons = listOf(
-                            Icons.Outlined.Home, Icons.Outlined.Map, Icons.Outlined.Link,
-                            Icons.Outlined.PhotoLibrary, Icons.Outlined.MoreHoriz
-                        )
-                        tabs.forEachIndexed { index, label ->
-                            NavigationBarItem(
-                                selected = selectedTab == index,
-                                onClick = { selectedTab = index },
-                                alwaysShowLabel = true,
-                                icon = { Icon(icons[index], contentDescription = label, modifier = Modifier.size(23.dp)) },
-                                label = { Text(label, fontSize = 10.sp, maxLines = 1, fontWeight = if (selectedTab == index) FontWeight.SemiBold else FontWeight.Normal) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Ink, selectedTextColor = Ink,
-                                    indicatorColor = SoftGray, unselectedIconColor = Muted,
-                                    unselectedTextColor = Muted
-                                )
+                    Column(Modifier.fillMaxWidth()) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFDFCFBFA),
+                            contentColor = Ink,
+                            shape = RoundedCornerShape(topStart = 21.dp, topEnd = 21.dp),
+                            border = BorderStroke(1.dp, Line),
+                            shadowElevation = 7.dp
+                        ) {
+                            val tabs = listOf("Beranda", "Peta", "Ruang", "Kenangan", "Lainnya")
+                            val icons = listOf(
+                                Icons.Outlined.Home,
+                                Icons.Outlined.Map,
+                                Icons.Outlined.Link,
+                                Icons.Outlined.PhotoLibrary,
+                                Icons.Outlined.MoreHoriz
                             )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(66.dp)
+                                    .padding(horizontal = 5.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                tabs.forEachIndexed { index, label ->
+                                    val selected = selectedTab == index
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .clip(RoundedCornerShape(13.dp))
+                                            .clickable { selectedTab = index }
+                                            .padding(vertical = 2.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(43.dp)
+                                                .height(31.dp)
+                                                .clip(RoundedCornerShape(11.dp))
+                                                .background(
+                                                    if (selected) Color(0xFFE7E9EC)
+                                                    else Color.Transparent
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = icons[index],
+                                                contentDescription = label,
+                                                tint = if (selected) Ink else Muted,
+                                                modifier = Modifier.size(21.dp)
+                                            )
+                                        }
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = label,
+                                            color = if (selected) Ink else Muted,
+                                            fontSize = 10.sp,
+                                            maxLines = 1,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            letterSpacing = 0.sp
+                                        )
+                                    }
+                                }
+                            }
                         }
+                        // Leave Android's own Back/Home/Recents controls native and visible.
+                        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                     }
                 }
             ) { padding ->
@@ -1417,55 +1503,71 @@ private fun MapScreen(
 ) {
     val context = LocalContext.current
     val deviceStatus = rememberDeviceStatus(context)
-    var mapView by remember { mutableStateOf<WebView?>(null) }
+    var appliedLocationKey by remember { mutableStateOf<String?>(null) }
 
-    Column(modifier.fillMaxSize().background(Color.Transparent).padding(top = 10.dp)) {
+    Column(modifier.fillMaxSize().background(Color.Transparent).padding(top = 8.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text("PETA BERSAMA", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text(
+                    "PETA BERSAMA",
+                    color = Muted,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.4.sp
+                )
                 Text("Jelajahi dunia.", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
                 onClick = onRequestLocation,
-                shape = RoundedCornerShape(14.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                shape = RoundedCornerShape(13.dp),
+                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
                 border = BorderStroke(1.dp, Line)
             ) {
-                Icon(Icons.Outlined.MyLocation, contentDescription = null, modifier = Modifier.size(17.dp), tint = Ink)
+                Icon(
+                    Icons.Outlined.MyLocation,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp),
+                    tint = Ink
+                )
                 Spacer(Modifier.width(6.dp))
                 Text("Lokasi saya", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+
         Text(
             locationMessage,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 2.dp),
             color = Muted,
             fontSize = 10.sp,
-            maxLines = 1
+            maxLines = 2
         )
+
         DeviceStatusPanel(
             status = deviceStatus,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp)
         )
+
         AndroidView(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp)
-                .clip(RoundedCornerShape(22.dp)),
+                .padding(start = 13.dp, end = 13.dp, top = 7.dp, bottom = 10.dp)
+                .clip(RoundedCornerShape(20.dp)),
             factory = { viewContext ->
                 WebView(viewContext).apply {
-                    mapView = this
-                    setBackgroundColor(android.graphics.Color.rgb(246, 245, 242))
+                    setBackgroundColor(android.graphics.Color.rgb(239, 240, 241))
+                    isVerticalScrollBarEnabled = false
+                    isHorizontalScrollBarEnabled = false
+                    overScrollMode = android.view.View.OVER_SCROLL_NEVER
                     settings.apply {
                         javaScriptEnabled = true
                         domStorageEnabled = true
-                        databaseEnabled = true
                         loadsImagesAutomatically = true
                         blockNetworkImage = false
+                        allowContentAccess = true
                         useWideViewPort = true
                         loadWithOverviewMode = true
                         setSupportZoom(true)
@@ -1479,9 +1581,13 @@ private fun MapScreen(
                         override fun onPageFinished(view: WebView, url: String) {
                             super.onPageFinished(view, url)
                             view.postDelayed({
-                                view.evaluateJavascript("if(window.dkMap){window.dkMap.invalidateSize(true);}", null)
-                            }, 450)
+                                view.evaluateJavascript(
+                                    "if(window.dkResize){window.dkResize();}",
+                                    null
+                                )
+                            }, 250)
                         }
+
                         override fun onReceivedError(
                             view: WebView,
                             request: android.webkit.WebResourceRequest,
@@ -1495,97 +1601,113 @@ private fun MapScreen(
                                     <!doctype html><html lang="id"><head>
                                     <meta name="viewport" content="width=device-width, initial-scale=1">
                                     <style>
-                                      html,body{margin:0;width:100%;height:100%;background:#f6f5f2}
+                                      html,body{margin:0;width:100%;height:100%;background:#f1f2f3}
                                       body{display:flex;align-items:center;justify-content:center;padding:24px;
                                       box-sizing:border-box;color:#202124;font:14px Arial,sans-serif;text-align:center}
-                                      a{display:inline-block;margin-top:14px;padding:11px 16px;border-radius:12px;
-                                      background:#202124;color:white;text-decoration:none}
+                                      button{margin-top:12px;padding:11px 16px;border:0;border-radius:12px;
+                                      background:#202124;color:white;font-weight:600}
                                     </style></head><body><div>
-                                      <strong>Peta tidak dapat terhubung</strong>
-                                      <p>Periksa koneksi internet, lalu coba muat ulang tab Peta.</p>
-                                      <a href="https://www.openstreetmap.org/">Buka peta di browser</a>
+                                      <strong>Halaman peta terganggu</strong>
+                                      <p>Periksa koneksi internet, lalu muat ulang peta.</p>
+                                      <button onclick="location.reload()">Coba lagi</button>
                                     </div></body></html>
                                     """.trimIndent(),
-                                    "text/html", "UTF-8", null
+                                    "text/html",
+                                    "UTF-8",
+                                    null
                                 )
                             }
                         }
                     }
+
+                    val initialMapUrl =
+                        "https://www.openstreetmap.org/export/embed.html?bbox=107.51%2C-7.02%2C107.72%2C-6.82&layer=mapnik"
                     loadDataWithBaseURL(
                         "https://www.openstreetmap.org/",
                         """
                         <!doctype html>
                         <html lang="id">
                         <head>
-                          <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-                          <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
-                                onerror="this.onerror=null;this.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';">
+                          <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+                          <meta name="referrer" content="strict-origin-when-cross-origin">
                           <style>
                             *{box-sizing:border-box}
-                            html,body,#map{height:100%;width:100%;margin:0;padding:0;background:#f6f5f2}
-                            body{overflow:hidden;font-family:Arial,sans-serif}
-                            .leaflet-control-attribution{font-size:9px}
-                            #map-state{position:absolute;z-index:1000;left:16px;right:16px;bottom:18px;
-                              display:none;padding:12px 14px;border:1px solid #e5e3de;border-radius:14px;
-                              background:rgba(255,255,255,.97);color:#202124;font-size:11px;line-height:16px;
-                              box-shadow:0 5px 22px rgba(0,0,0,.10)}
-                            #map-state.show{display:block}
+                            html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#eef0f2}
+                            #map-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#eef0f2}
+                            #map-message{position:absolute;z-index:2;left:14px;right:14px;bottom:14px;
+                              display:flex;align-items:center;gap:10px;padding:12px 13px;border-radius:14px;
+                              background:rgba(255,255,255,.96);border:1px solid #e4e6e8;
+                              color:#30343a;font:12px Arial,sans-serif;box-shadow:0 4px 18px rgba(20,24,28,.10)}
+                            #map-message[hidden]{display:none}
+                            #retry{margin-left:auto;border:0;border-radius:10px;padding:9px 11px;
+                              background:#202124;color:#fff;font-size:11px;font-weight:600;white-space:nowrap}
+                            .dot{width:7px;height:7px;border-radius:50%;background:#77838e;flex:none}
                           </style>
                         </head>
                         <body>
-                          <div id="map"></div>
-                          <div id="map-state" class="show">Memuat peta…</div>
+                          <iframe id="map-frame" title="Peta interaktif Dunia Kita"
+                            src="$initialMapUrl"
+                            loading="eager"
+                            referrerpolicy="strict-origin-when-cross-origin"
+                            allowfullscreen></iframe>
+                          <div id="map-message">
+                            <span class="dot"></span>
+                            <span id="map-message-text">Memuat peta…</span>
+                            <button id="retry" onclick="retryMap()">Muat ulang</button>
+                          </div>
                           <script>
-                            const stateBox=document.getElementById('map-state');
-                            let mapLoadTimeout=setTimeout(()=>{
-                              if(!window.dkTilesReady) showMapError('Peta belum berhasil dimuat. Periksa koneksi internet lalu coba lagi.');
-                            },20000);
-                            function showMapError(message){stateBox.textContent=message;stateBox.classList.add('show');}
-                            function finishMapLoad(){
-                              window.dkTilesReady=true;
-                              clearTimeout(mapLoadTimeout);
-                              stateBox.classList.remove('show');
+                            const frame=document.getElementById('map-frame');
+                            const message=document.getElementById('map-message');
+                            const messageText=document.getElementById('map-message-text');
+                            let loadingTimer=null;
+
+                            function showMapMessage(text){
+                              messageText.textContent=text;
+                              message.hidden=false;
                             }
-                            function bootMap(){
-                              if(!window.L){showMapError('Komponen peta gagal dimuat dari jaringan.');return;}
-                              try{
-                                window.dkMap=L.map('map',{zoomControl:true,preferCanvas:true}).setView([-2.5,118],5);
-                                const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-                                  maxZoom:19,attribution:'&copy; OpenStreetMap contributors'
-                                });
-                                tiles.on('tileload',finishMapLoad);
-                                tiles.on('tileerror',()=>{if(!window.dkTilesReady)showMapError('Peta belum terhubung. Periksa jaringan internet.');});
-                                tiles.addTo(window.dkMap);
-                                window.dkSetUserLocation=function(lat,lon){
-                                  const point=[lat,lon];
-                                  if(window.dkUserMarker){window.dkUserMarker.setLatLng(point);}
-                                  else{
-                                    window.dkUserMarker=L.marker(point).addTo(window.dkMap)
-                                      .bindPopup('<b>Lokasi saya</b>');
-                                  }
-                                  window.dkMap.setView(point,15);
-                                };
-                                if(window.dkPendingLocation)window.dkSetUserLocation(window.dkPendingLocation[0],window.dkPendingLocation[1]);
-                                setTimeout(()=>window.dkMap.invalidateSize(true),350);
-                                window.addEventListener('resize',()=>window.dkMap.invalidateSize(true));
-                              }catch(e){showMapError('Peta mengalami kendala saat dibuka.');}
+                            function startLoading(){
+                              message.hidden=false;
+                              messageText.textContent='Memuat peta…';
+                              if(loadingTimer) clearTimeout(loadingTimer);
+                              loadingTimer=setTimeout(()=>{
+                                showMapMessage('Peta belum merespons. Periksa internet lalu coba lagi.');
+                              },15000);
                             }
-                            const leafletScript=document.createElement('script');
-                            leafletScript.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
-                            leafletScript.onload=bootMap;
-                            leafletScript.onerror=()=>{
-                              const fallback=document.createElement('script');
-                              fallback.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-                              fallback.onload=bootMap;
-                              fallback.onerror=()=>showMapError('Layanan komponen peta tidak dapat diakses dari jaringan ini.');
-                              document.head.appendChild(fallback);
+                            frame.addEventListener('load',()=>{
+                              if(loadingTimer) clearTimeout(loadingTimer);
+                              message.hidden=true;
+                            });
+                            function retryMap(){
+                              startLoading();
+                              const current=frame.src;
+                              frame.src='about:blank';
+                              setTimeout(()=>{frame.src=current;},80);
+                            }
+                            window.dkSetUserLocation=function(lat,lon){
+                              const padLat=0.045;
+                              const padLon=0.055;
+                              const left=lon-padLon;
+                              const bottom=lat-padLat;
+                              const right=lon+padLon;
+                              const top=lat+padLat;
+                              const bbox=[left,bottom,right,top].join('%2C');
+                              const marker=String(lat)+'%2C'+String(lon);
+                              startLoading();
+                              frame.src='https://www.openstreetmap.org/export/embed.html?bbox='+
+                                bbox+'&layer=mapnik&marker='+marker;
                             };
-                            document.head.appendChild(leafletScript);
+                            window.dkResize=function(){};
+                            startLoading();
+                            if(window.dkPendingLocation){
+                              window.dkSetUserLocation(window.dkPendingLocation[0],window.dkPendingLocation[1]);
+                            }
                           </script>
                         </body>
                         </html>
                         """.trimIndent(),
-                        "text/html", "UTF-8", null
+                        "text/html",
+                        "UTF-8",
+                        null
                     )
                 }
             },
@@ -1593,11 +1715,15 @@ private fun MapScreen(
                 location?.let { current ->
                     val latitude = current.latitude
                     val longitude = current.longitude
-                    webView.evaluateJavascript(
-                        "window.dkPendingLocation=[$latitude,$longitude];" +
-                            "if(window.dkSetUserLocation){window.dkSetUserLocation($latitude,$longitude);}",
-                        null
-                    )
+                    val key = "$latitude,$longitude"
+                    if (key != appliedLocationKey) {
+                        appliedLocationKey = key
+                        webView.evaluateJavascript(
+                            "window.dkPendingLocation=[$latitude,$longitude];" +
+                                "if(window.dkSetUserLocation){window.dkSetUserLocation($latitude,$longitude);}",
+                            null
+                        )
+                    }
                 }
             }
         )
