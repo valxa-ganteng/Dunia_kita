@@ -1631,6 +1631,7 @@ private fun MapScreen(
                         builtInZoomControls = true
                         displayZoomControls = false
                         cacheMode = WebSettings.LOAD_DEFAULT
+                        userAgentString = "$userAgentString DuniaKita/1.0"
                         mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                     }
                     webChromeClient = WebChromeClient()
@@ -1711,7 +1712,7 @@ private fun MapScreen(
                     val initialMapUrl =
                         "https://www.openstreetmap.org/export/embed.html?bbox=107.55%2C-6.96%2C107.69%2C-6.86&layer=mapnik"
                     loadDataWithBaseURL(
-                        "https://www.openstreetmap.org/",
+                        null,
                         """
                         <!doctype html>
                         <html lang="id">
