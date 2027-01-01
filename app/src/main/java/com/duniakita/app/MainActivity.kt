@@ -1362,6 +1362,8 @@ private fun DuniaKitaApp() {
                             profilePrefs.edit().putString(BACKGROUND_STYLE_PREF, style).apply()
                         },
                         onOpenSpecialDates = { showSpecialDates = true },
+                        onOpenMemories = { selectedTab = 3 },
+                        onOpenRoom = { selectedTab = 2 },
                         onEditProfile = {
                             editingName = displayName
                             editingBio = profileBio
@@ -1811,6 +1813,8 @@ private fun MoreScreen(
     onDailyNoteChange: (String) -> Unit,
     onBackgroundStyleChange: (String) -> Unit,
     onOpenSpecialDates: () -> Unit,
+    onOpenMemories: () -> Unit,
+    onOpenRoom: () -> Unit,
     onEditProfile: () -> Unit
 ) {
     Column(
@@ -1911,8 +1915,8 @@ private fun MoreScreen(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FeatureCard("Kenangan", "Album privat", Icons.Outlined.PhotoLibrary, Color(0xFFEDEBE7), Modifier.weight(1f))
-            FeatureCard("Ruang", "Undangan demo", Icons.Outlined.GroupAdd, SoftGray, Modifier.weight(1f))
+            FeatureCard("Kenangan", "Album privat", Icons.Outlined.PhotoLibrary, Color(0xFFEDEBE7), Modifier.weight(1f), onClick = onOpenMemories)
+            FeatureCard("Ruang", "Buka ruang bersama", Icons.Outlined.GroupAdd, SoftGray, Modifier.weight(1f), onClick = onOpenRoom)
         }
         Surface(
             color = White,
