@@ -2784,8 +2784,8 @@ private fun MemoriesScreen(
                         } else {
                             MemoryEmptySlot(
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                                title = if (previewItems.isEmpty()) "Ruang foto" else "Tambah foto",
-                                subtitle = if (previewItems.isEmpty()) "Pilih hingga 4 foto" else "Slot kosong"
+                                title = if (previewItems.isEmpty() && memoryQuery.isNotBlank()) "Tidak ditemukan" else if (previewItems.isEmpty()) "Ruang foto" else "Tambah foto",
+                                subtitle = if (previewItems.isEmpty() && memoryQuery.isNotBlank()) "Coba kata lain" else if (previewItems.isEmpty()) "Pilih hingga 4 foto" else "Slot kosong"
                             )
                         }
                     }
