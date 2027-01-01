@@ -937,7 +937,18 @@ private fun DuniaKitaApp() {
     var entered by rememberSaveable { mutableStateOf(profilePrefs.getBoolean("has_entered", false)) }
     var profileBio by rememberSaveable { mutableStateOf(profilePrefs.getString(PROFILE_BIO_KEY, "") ?: "") }
     var dailyNote by rememberSaveable { mutableStateOf(profilePrefs.getString("daily_note", "") ?: "") }
-    var dailyTaskMask by rememberSaveable { mutableIntStateOf(profilePrefs.getInt("daily_task_mask", 0)) }
+    val todayTaskKey = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) }
+    var dailyTaskDate by rememberSaveable { mutableStateOf(profilePrefs.getString("daily_task_date", "") ?: "") }
+    var dailyTaskMask by rememberSaveable {
+        mutableIntStateOf(if (dailyTaskDate == todayTaskKey) profilePrefs.getInt("daily_task_mask", 0) else 0)
+    }
+    LaunchedEffect(todayTaskKey) {
+        if (dailyTaskDate != todayTaskKey) {
+            dailyTaskDate = todayTaskKey
+            dailyTaskMask = 0
+            profilePrefs.edit().putString("daily_task_date", todayTaskKey).putInt("daily_task_mask", 0).apply()
+        }
+    }
     var profileImagePath by rememberSaveable { mutableStateOf(profilePrefs.getString(PROFILE_AVATAR_KEY, "") ?: "") }
     var showProfileEditor by rememberSaveable { mutableStateOf(false) }
     var showGiphyPicker by rememberSaveable { mutableStateOf(false) }
@@ -1357,7 +1368,8 @@ private fun DuniaKitaApp() {
                         dailyTaskMask = dailyTaskMask,
                         onDailyTaskMaskChange = { mask ->
                             dailyTaskMask = mask
-                            profilePrefs.edit().putInt("daily_task_mask", mask).apply()
+                            dailyTaskDate = todayTaskKey
+                            profilePrefs.edit().putString("daily_task_date", todayTaskKey).putInt("daily_task_mask", mask).apply()
                         },
                         onDailyNoteChange = { note ->
                             dailyNote = note
