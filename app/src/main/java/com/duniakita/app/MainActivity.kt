@@ -26,6 +26,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.activity.ComponentActivity
@@ -816,6 +817,15 @@ private fun GiphyPickerDialog(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Draw the Compose root behind Android's own status/navigation bars.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+            window.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
+        }
         setContent { DuniaKitaApp() }
     }
 }
@@ -1070,16 +1080,17 @@ private fun DuniaKitaApp() {
     SideEffect {
         val window = (hostView.context as? Activity)?.window
         if (window != null) {
-            val barColor = android.graphics.Color.rgb(246, 245, 242)
-            window.statusBarColor = barColor
-            window.navigationBarColor = barColor
-            window.decorView.systemUiVisibility =
-                window.decorView.systemUiVisibility or
-                    android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or
-                    android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            // Transparent system bars let the animated canvas continue underneath them.
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).apply {
+                isAppearanceLightStatusBars = true
+                isAppearanceLightNavigationBars = true
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 window.isStatusBarContrastEnforced = false
                 window.isNavigationBarContrastEnforced = false
+                window.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
             }
         }
     }
@@ -1408,7 +1419,7 @@ private fun MapScreen(
     val deviceStatus = rememberDeviceStatus(context)
     var mapView by remember { mutableStateOf<WebView?>(null) }
 
-    Column(modifier.fillMaxSize().background(Canvas).padding(top = 10.dp)) {
+    Column(modifier.fillMaxSize().background(Color.Transparent).padding(top = 10.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1608,7 +1619,7 @@ private fun MoreScreen(
     onEditProfile: () -> Unit
 ) {
     Column(
-        modifier.fillMaxSize().background(Canvas).padding(18.dp),
+        modifier.fillMaxSize().background(Color.Transparent).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         Text("AKUN & APLIKASI", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
@@ -2018,7 +2029,7 @@ private fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.fillMaxSize().background(Canvas).padding(horizontal = 18.dp, vertical = 17.dp),
+        modifier = modifier.fillMaxSize().background(Color.Transparent).padding(horizontal = 18.dp, vertical = 17.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2170,7 +2181,7 @@ private fun PairScreen(
     onJoin: () -> Unit
 ) {
     Column(
-        modifier = modifier.fillMaxSize().background(Canvas).padding(horizontal = 17.dp, vertical = 13.dp),
+        modifier = modifier.fillMaxSize().background(Color.Transparent).padding(horizontal = 17.dp, vertical = 13.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         Text("RUANG BERSAMA", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
@@ -2310,7 +2321,7 @@ private fun MemoriesScreen(
     val hasDraft = draftUris.isNotEmpty()
 
     Column(
-        modifier.fillMaxSize().background(Canvas).padding(horizontal = 15.dp, vertical = 9.dp),
+        modifier.fillMaxSize().background(Color.Transparent).padding(horizontal = 15.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
