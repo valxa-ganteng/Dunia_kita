@@ -81,7 +81,6 @@ import coil.decode.ImageDecoderDecoder
 import coil.request.ImageRequest
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
@@ -1897,7 +1896,7 @@ private fun MoreScreen(
             FeatureCard(
                 "Catatan pribadi",
                 if (dailyNote.isBlank()) "Tulis hal penting hari ini" else dailyNote,
-                Icons.Outlined.EditNote,
+                Icons.Outlined.CalendarMonth,
                 SoftGray,
                 Modifier.weight(1f),
                 onClick = { draftDailyNote = dailyNote; showDailyNote = true }
