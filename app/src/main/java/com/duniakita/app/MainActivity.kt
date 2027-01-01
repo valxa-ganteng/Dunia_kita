@@ -936,6 +936,7 @@ private fun DuniaKitaApp() {
     var displayName by rememberSaveable { mutableStateOf(profilePrefs.getString(PROFILE_NAME_KEY, "") ?: "") }
     var entered by rememberSaveable { mutableStateOf(profilePrefs.getBoolean("has_entered", false)) }
     var profileBio by rememberSaveable { mutableStateOf(profilePrefs.getString(PROFILE_BIO_KEY, "") ?: "") }
+    var dailyNote by rememberSaveable { mutableStateOf(profilePrefs.getString("daily_note", "") ?: "") }
     var profileImagePath by rememberSaveable { mutableStateOf(profilePrefs.getString(PROFILE_AVATAR_KEY, "") ?: "") }
     var showProfileEditor by rememberSaveable { mutableStateOf(false) }
     var showGiphyPicker by rememberSaveable { mutableStateOf(false) }
@@ -1351,6 +1352,11 @@ private fun DuniaKitaApp() {
                         specialDateCount = specialDates.size,
                         backgroundStyle = backgroundStyle,
                         weatherStatus = weatherStatus,
+                        dailyNote = dailyNote,
+                        onDailyNoteChange = { note ->
+                            dailyNote = note
+                            profilePrefs.edit().putString("daily_note", note).apply()
+                        },
                         onBackgroundStyleChange = { style ->
                             backgroundStyle = style
                             profilePrefs.edit().putString(BACKGROUND_STYLE_PREF, style).apply()
@@ -1801,6 +1807,8 @@ private fun MoreScreen(
     specialDateCount: Int,
     backgroundStyle: String,
     weatherStatus: String,
+    dailyNote: String,
+    onDailyNoteChange: (String) -> Unit,
     onBackgroundStyleChange: (String) -> Unit,
     onOpenSpecialDates: () -> Unit,
     onEditProfile: () -> Unit
@@ -1809,6 +1817,8 @@ private fun MoreScreen(
         modifier.fillMaxSize().background(Color.Transparent).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
+        var showDailyNote by rememberSaveable { mutableStateOf(false) }
+        var draftDailyNote by rememberSaveable { mutableStateOf(dailyNote) }
         Text("AKUN & APLIKASI", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
         Text("Profil & lainnya.", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
 
@@ -1883,7 +1893,14 @@ private fun MoreScreen(
 
         Text("MENU", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FeatureCard("Teman kecil", "Segera hadir", Icons.Outlined.Pets, SoftGray, Modifier.weight(1f))
+            FeatureCard(
+                "Catatan pribadi",
+                if (dailyNote.isBlank()) "Tulis hal penting hari ini" else dailyNote,
+                Icons.Outlined.EditNote,
+                SoftGray,
+                Modifier.weight(1f),
+                onClick = { draftDailyNote = dailyNote; showDailyNote = true }
+            )
             FeatureCard(
                 "Tanggal spesial",
                 if (specialDateCount == 0) "Buat hitung mundur" else "$specialDateCount momen tersimpan",
@@ -1920,6 +1937,44 @@ private fun MoreScreen(
                 Spacer(Modifier.width(10.dp))
                 Text("Profil dan foto tersimpan di perangkat ini. Belum dibagikan secara online.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
             }
+        }
+        if (showDailyNote) {
+            AlertDialog(
+                onDismissRequest = { showDailyNote = false },
+                title = { Text("Catatan pribadi", color = Ink, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("Simpan pengingat atau hal yang ingin kamu ingat. Catatan hanya tersimpan di perangkat ini.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                        OutlinedTextField(
+                            value = draftDailyNote,
+                            onValueChange = { if (it.length <= 500) draftDailyNote = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 3,
+                            maxLines = 5,
+                            placeholder = { Text("Tulis catatan…") },
+                            shape = RoundedCornerShape(13.dp)
+                        )
+                        Text("${draftDailyNote.length}/500", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.End))
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { onDailyNoteChange(draftDailyNote.trim()); showDailyNote = false }) {
+                        Text("Simpan", color = Ink, fontWeight = FontWeight.SemiBold)
+                    }
+                },
+                dismissButton = {
+                    Row {
+                        if (dailyNote.isNotBlank()) {
+                            TextButton(onClick = { onDailyNoteChange(""); draftDailyNote = ""; showDailyNote = false }) {
+                                Text("Hapus", color = Muted)
+                            }
+                        }
+                        TextButton(onClick = { showDailyNote = false }) { Text("Batal", color = Muted) }
+                    }
+                },
+                shape = RoundedCornerShape(22.dp),
+                containerColor = White
+            )
         }
     }
 }
