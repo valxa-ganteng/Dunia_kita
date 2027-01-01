@@ -937,6 +937,7 @@ private fun DuniaKitaApp() {
     var entered by rememberSaveable { mutableStateOf(profilePrefs.getBoolean("has_entered", false)) }
     var profileBio by rememberSaveable { mutableStateOf(profilePrefs.getString(PROFILE_BIO_KEY, "") ?: "") }
     var dailyNote by rememberSaveable { mutableStateOf(profilePrefs.getString("daily_note", "") ?: "") }
+    var dailyTaskMask by rememberSaveable { mutableIntStateOf(profilePrefs.getInt("daily_task_mask", 0)) }
     var profileImagePath by rememberSaveable { mutableStateOf(profilePrefs.getString(PROFILE_AVATAR_KEY, "") ?: "") }
     var showProfileEditor by rememberSaveable { mutableStateOf(false) }
     var showGiphyPicker by rememberSaveable { mutableStateOf(false) }
@@ -1353,6 +1354,11 @@ private fun DuniaKitaApp() {
                         backgroundStyle = backgroundStyle,
                         weatherStatus = weatherStatus,
                         dailyNote = dailyNote,
+                        dailyTaskMask = dailyTaskMask,
+                        onDailyTaskMaskChange = { mask ->
+                            dailyTaskMask = mask
+                            profilePrefs.edit().putInt("daily_task_mask", mask).apply()
+                        },
                         onDailyNoteChange = { note ->
                             dailyNote = note
                             profilePrefs.edit().putString("daily_note", note).apply()
@@ -1810,6 +1816,8 @@ private fun MoreScreen(
     backgroundStyle: String,
     weatherStatus: String,
     dailyNote: String,
+    dailyTaskMask: Int,
+    onDailyTaskMaskChange: (Int) -> Unit,
     onDailyNoteChange: (String) -> Unit,
     onBackgroundStyleChange: (String) -> Unit,
     onOpenSpecialDates: () -> Unit,
@@ -1959,6 +1967,28 @@ private fun MoreScreen(
                             shape = RoundedCornerShape(13.dp)
                         )
                         Text("${draftDailyNote.length}/500", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.End))
+                        Divider(color = Line)
+                        val dailyTasks = listOf("Rapikan ruang", "Selesaikan satu prioritas", "Siapkan keperluan besok")
+                        val completedTasks = dailyTasks.indices.count { dailyTaskMask and (1 shl it) != 0 }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Agenda hari ini", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            Text("$completedTasks dari ${dailyTasks.size} selesai", color = Muted, fontSize = 9.sp)
+                        }
+                        dailyTasks.forEachIndexed { index, task ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = dailyTaskMask and (1 shl index) != 0,
+                                    onCheckedChange = { checked ->
+                                        val nextMask = if (checked) dailyTaskMask or (1 shl index) else dailyTaskMask and (1 shl index).inv()
+                                        onDailyTaskMaskChange(nextMask)
+                                    }
+                                )
+                                Text(task, color = Ink, fontSize = 11.sp)
+                            }
+                        }
+                        TextButton(onClick = { onDailyTaskMaskChange(0) }, contentPadding = PaddingValues(0.dp)) {
+                            Text("Reset agenda", color = Muted, fontSize = 10.sp)
+                        }
                     }
                 },
                 confirmButton = {
