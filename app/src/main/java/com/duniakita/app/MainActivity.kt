@@ -1625,6 +1625,16 @@ private fun MapScreen(
                             error: android.webkit.WebResourceError
                         ) {
                             super.onReceivedError(view, request, error)
+                            if (!request.isForMainFrame &&
+                                request.url.host?.contains("openstreetmap.org") == true
+                            ) {
+                                view.post {
+                                    view.evaluateJavascript(
+                                        "if(window.dkShowMapError){window.dkShowMapError();}",
+                                        null
+                                    )
+                                }
+                            }
                             if (request.isForMainFrame) {
                                 view.loadDataWithBaseURL(
                                     "https://www.openstreetmap.org/",
@@ -1647,6 +1657,23 @@ private fun MapScreen(
                                     "UTF-8",
                                     null
                                 )
+                            }
+                        }
+                        override fun onReceivedHttpError(
+                            view: WebView,
+                            request: android.webkit.WebResourceRequest,
+                            errorResponse: android.webkit.WebResourceResponse
+                        ) {
+                            super.onReceivedHttpError(view, request, errorResponse)
+                            if (request.url.host?.contains("openstreetmap.org") == true &&
+                                errorResponse.statusCode >= 400
+                            ) {
+                                view.post {
+                                    view.evaluateJavascript(
+                                        "if(window.dkShowMapError){window.dkShowMapError();}",
+                                        null
+                                    )
+                                }
                             }
                         }
                     }
@@ -1714,6 +1741,9 @@ private fun MapScreen(
                               frame.src='about:blank';
                               setTimeout(()=>{frame.src=current;},80);
                             }
+                            window.dkShowMapError=function(){
+                              showMapMessage('Sebagian data peta gagal dimuat. Periksa koneksi lalu muat ulang.');
+                            };
                             window.dkSetUserLocation=function(lat,lon){
                               const padLat=0.045;
                               const padLon=0.055;
