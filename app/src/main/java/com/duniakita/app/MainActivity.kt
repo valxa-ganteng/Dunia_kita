@@ -1651,8 +1651,11 @@ private fun MapScreen(
                             error: android.webkit.WebResourceError
                         ) {
                             super.onReceivedError(view, request, error)
+                            val mapHost = request.url.host.orEmpty()
                             if (!request.isForMainFrame &&
-                                request.url.host?.contains("openstreetmap.org") == true
+                                (mapHost.contains("openstreetmap.org") ||
+                                    mapHost.contains("google.com") ||
+                                    mapHost.contains("googleapis.com"))
                             ) {
                                 view.post {
                                     view.evaluateJavascript(
@@ -1691,7 +1694,10 @@ private fun MapScreen(
                             errorResponse: android.webkit.WebResourceResponse
                         ) {
                             super.onReceivedHttpError(view, request, errorResponse)
-                            if (request.url.host?.contains("openstreetmap.org") == true &&
+                            val mapHost = request.url.host.orEmpty()
+                            if ((mapHost.contains("openstreetmap.org") ||
+                                    mapHost.contains("google.com") ||
+                                    mapHost.contains("googleapis.com")) &&
                                 errorResponse.statusCode >= 400
                             ) {
                                 view.post {
@@ -1704,8 +1710,13 @@ private fun MapScreen(
                         }
                     }
 
-                    val initialMapUrl =
+                    val googleMapsEmbedApiKey = BuildConfig.GOOGLE_MAPS_EMBED_API_KEY.trim()
+                    val initialMapUrl = if (googleMapsEmbedApiKey.isNotBlank()) {
+                        "https://www.google.com/maps/embed/v1/view?key=${URLEncoder.encode(googleMapsEmbedApiKey, "UTF-8")}&center=-2.5489%2C118.0149&zoom=5&maptype=roadmap&language=id&region=ID"
+                    } else {
+                        // Keep a working map visible until the Google Maps Embed API key is configured.
                         "https://www.openstreetmap.org/export/embed.html?bbox=107.51%2C-7.02%2C107.72%2C-6.82&layer=mapnik"
+                    }
                     loadDataWithBaseURL(
                         "https://www.openstreetmap.org/",
                         """
@@ -1743,7 +1754,9 @@ private fun MapScreen(
                             const frame=document.getElementById('map-frame');
                             const message=document.getElementById('map-message');
                             const messageText=document.getElementById('map-message-text');
+                            const googleMapsKey=${JSONObject.quote(googleMapsEmbedApiKey)};
                             let loadingTimer=null;
+                            let loadCheckTimer=null;
 
                             function showMapMessage(text){
                               messageText.textContent=text;
@@ -1753,35 +1766,48 @@ private fun MapScreen(
                               message.hidden=false;
                               messageText.textContent='Memuat peta…';
                               if(loadingTimer) clearTimeout(loadingTimer);
+                              if(loadCheckTimer) clearTimeout(loadCheckTimer);
                               loadingTimer=setTimeout(()=>{
-                                showMapMessage('Peta belum merespons. Periksa internet lalu coba lagi.');
-                              },15000);
+                                showMapMessage('Peta belum merespons. Periksa koneksi dan pengaturan API key.');
+                              },18000);
                             }
                             frame.addEventListener('load',()=>{
                               if(loadingTimer) clearTimeout(loadingTimer);
-                              message.hidden=true;
+                              // Give WebView time to report HTTP/API errors before hiding the loading layer.
+                              if(loadCheckTimer) clearTimeout(loadCheckTimer);
+                              loadCheckTimer=setTimeout(()=>{
+                                if(messageText.textContent==='Memuat peta…') message.hidden=true;
+                              },1200);
                             });
                             function retryMap(){
                               startLoading();
                               const current=frame.src;
                               frame.src='about:blank';
-                              setTimeout(()=>{frame.src=current;},80);
+                              setTimeout(()=>{frame.src=current;},120);
                             }
                             window.dkShowMapError=function(){
-                              showMapMessage('Sebagian data peta gagal dimuat. Periksa koneksi lalu muat ulang.');
+                              if(loadingTimer) clearTimeout(loadingTimer);
+                              if(loadCheckTimer) clearTimeout(loadCheckTimer);
+                              showMapMessage('Peta gagal dimuat. Periksa koneksi dan API key, lalu coba lagi.');
                             };
                             window.dkSetUserLocation=function(lat,lon){
-                              const padLat=0.045;
-                              const padLon=0.055;
-                              const left=lon-padLon;
-                              const bottom=lat-padLat;
-                              const right=lon+padLon;
-                              const top=lat+padLat;
-                              const bbox=[left,bottom,right,top].join('%2C');
-                              const marker=String(lat)+'%2C'+String(lon);
                               startLoading();
-                              frame.src='https://www.openstreetmap.org/export/embed.html?bbox='+
-                                bbox+'&layer=mapnik&marker='+marker;
+                              if(googleMapsKey){
+                                frame.src='https://www.google.com/maps/embed/v1/view?key='+
+                                  encodeURIComponent(googleMapsKey)+'&center='+encodeURIComponent(lat+','+lon)+
+                                  '&zoom=16&maptype=roadmap&language=id&region=ID';
+                              }else{
+                                const padLat=0.045;
+                                const padLon=0.055;
+                                const left=lon-padLon;
+                                const bottom=lat-padLat;
+                                const right=lon+padLon;
+                                const top=lat+padLat;
+                                const bbox=[left,bottom,right,top].join('%2C');
+                                const marker=encodeURIComponent(String(lat)+','+String(lon));
+                                frame.src='https://www.openstreetmap.org/export/embed.html?bbox='+
+                                  bbox+'&layer=mapnik&marker='+marker;
+                              }
                             };
                             window.dkResize=function(){};
                             startLoading();

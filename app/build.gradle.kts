@@ -4,6 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val googleMapsEmbedApiKey = providers.gradleProperty("GOOGLE_MAPS_EMBED_API_KEY")
+    .orElse(providers.environmentVariable("GOOGLE_MAPS_EMBED_API_KEY"))
+    .orElse("")
+    .get()
+val escapedGoogleMapsEmbedApiKey = googleMapsEmbedApiKey
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+
 android {
     namespace = "com.duniakita.app"
     compileSdk = 35
@@ -14,6 +22,7 @@ android {
         targetSdk = 35
         versionCode = providers.gradleProperty("versionCode").orElse("1").get().toInt()
         versionName = providers.gradleProperty("versionName").orElse("1.0.0").get()
+        buildConfigField("String", "GOOGLE_MAPS_EMBED_API_KEY", "\"$escapedGoogleMapsEmbedApiKey\"")
     }
 
     signingConfigs {
@@ -50,6 +59,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

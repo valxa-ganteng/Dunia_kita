@@ -39,6 +39,8 @@ jobs:
           gradle-version: "8.9"
 
       - name: Build debug APK
+        env:
+          GOOGLE_MAPS_EMBED_API_KEY: ${{ secrets.GOOGLE_MAPS_EMBED_API_KEY }}
         run: gradle assembleDebug --no-daemon
 
       - name: Upload debug APK
@@ -93,6 +95,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GOOGLE_MAPS_EMBED_API_KEY: ${{ secrets.GOOGLE_MAPS_EMBED_API_KEY }}
         run: |
           gradle assembleRelease --no-daemon \
             -PversionName="${{ inputs.release_version }}" \
