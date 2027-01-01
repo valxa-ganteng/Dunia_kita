@@ -535,9 +535,10 @@ private fun persistSpecialDates(context: Context, items: List<SpecialDateEntry>)
 }
 
 private fun formatSpecialDate(dateMillis: Long): String =
-    SimpleDateFormat("dd MMMM yyyy", Locale("id", "ID")).format(Date(dateMillis))
+    SimpleDateFormat("d MMM yyyy", Locale.forLanguageTag("id-ID")).format(Date(dateMillis))
 
 private fun daysUntilNextSpecialDate(dateMillis: Long): Long {
+    // Compare calendar dates, not elapsed milliseconds, to avoid timezone/DST rounding.
     val today = java.util.Calendar.getInstance().apply {
         set(java.util.Calendar.HOUR_OF_DAY, 0)
         set(java.util.Calendar.MINUTE, 0)
@@ -545,9 +546,7 @@ private fun daysUntilNextSpecialDate(dateMillis: Long): Long {
         set(java.util.Calendar.MILLISECOND, 0)
     }
     val source = java.util.Calendar.getInstance().apply { timeInMillis = dateMillis }
-    val next = java.util.Calendar.getInstance().apply {
-        clear()
-        set(java.util.Calendar.YEAR, today.get(java.util.Calendar.YEAR))
+    val next = (today.clone() as java.util.Calendar).apply {
         set(java.util.Calendar.MONTH, source.get(java.util.Calendar.MONTH))
         set(java.util.Calendar.DAY_OF_MONTH, 1)
         set(
@@ -556,7 +555,18 @@ private fun daysUntilNextSpecialDate(dateMillis: Long): Long {
         )
     }
     if (next.before(today)) next.add(java.util.Calendar.YEAR, 1)
-    return ((next.timeInMillis - today.timeInMillis) / 86_400_000L).coerceAtLeast(0L)
+
+    fun dayNumber(calendar: java.util.Calendar): Long {
+        val utc = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
+        utc.clear()
+        utc.set(
+            calendar.get(java.util.Calendar.YEAR),
+            calendar.get(java.util.Calendar.MONTH),
+            calendar.get(java.util.Calendar.DAY_OF_MONTH)
+        )
+        return utc.timeInMillis / 86_400_000L
+    }
+    return (dayNumber(next) - dayNumber(today)).coerceAtLeast(0L)
 }
 
 private const val MEMORY_PREFS = "dunia_kita_memories"
@@ -2029,7 +2039,12 @@ private fun SpecialDatesDialog(
                                 ) {
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(item.title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                        Text(formatSpecialDate(item.dateMillis), color = Muted, fontSize = 9.sp)
+                                        Text(
+                                            formatSpecialDate(item.dateMillis),
+                                            color = Muted,
+                                            fontSize = 11.sp,
+                                            maxLines = 1
+                                        )
                                         Text(
                                             when (days) {
                                                 0L -> "Hari ini"
