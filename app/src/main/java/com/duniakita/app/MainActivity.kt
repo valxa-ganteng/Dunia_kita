@@ -31,11 +31,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -59,6 +63,10 @@ import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.SentimentVerySatisfied
+import androidx.compose.material.icons.outlined.SentimentSatisfied
+import androidx.compose.material.icons.outlined.SentimentNeutral
+import androidx.compose.material.icons.outlined.SentimentDissatisfied
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -109,6 +117,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -937,6 +946,20 @@ private fun DuniaKitaApp() {
     var entered by rememberSaveable { mutableStateOf(profilePrefs.getBoolean("has_entered", false)) }
     var profileBio by rememberSaveable { mutableStateOf(profilePrefs.getString(PROFILE_BIO_KEY, "") ?: "") }
     var dailyNote by rememberSaveable { mutableStateOf(profilePrefs.getString("daily_note", "") ?: "") }
+    val todayMoodKey = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) }
+    var dailyMoodDate by rememberSaveable { mutableStateOf(profilePrefs.getString("daily_mood_date", "") ?: "") }
+    var dailyMood by rememberSaveable {
+        mutableStateOf(
+            if (dailyMoodDate == todayMoodKey) profilePrefs.getString("daily_mood", "") ?: "" else ""
+        )
+    }
+    LaunchedEffect(todayMoodKey) {
+        if (dailyMoodDate != todayMoodKey) {
+            dailyMoodDate = todayMoodKey
+            dailyMood = ""
+            profilePrefs.edit().putString("daily_mood_date", todayMoodKey).putString("daily_mood", "").apply()
+        }
+    }
     val todayTaskKey = remember { SimpleDateFormat("yyyyMMdd", Locale.US).format(Date()) }
     var dailyTaskDate by rememberSaveable { mutableStateOf(profilePrefs.getString("daily_task_date", "") ?: "") }
     var dailyTaskMask by rememberSaveable {
@@ -965,6 +988,9 @@ private fun DuniaKitaApp() {
     }
     val coroutineScope = rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    BackHandler(enabled = entered && selectedTab != 0) {
+        selectedTab = 0
+    }
     var backgroundStyle by rememberSaveable { mutableStateOf(profilePrefs.getString(BACKGROUND_STYLE_PREF, "BOKEH") ?: "BOKEH") }
     var automaticRain by remember { mutableStateOf(false) }
     var weatherStatus by remember { mutableStateOf("Menunggu lokasi untuk cuaca lokal.") }
@@ -1225,7 +1251,11 @@ private fun DuniaKitaApp() {
                                             .weight(1f)
                                             .fillMaxHeight()
                                             .clip(RoundedCornerShape(13.dp))
-                                            .clickable { selectedTab = index }
+                                            .selectable(
+                                                selected = selected,
+                                                onClick = { selectedTab = index },
+                                                role = Role.Tab
+                                            )
                                             .padding(vertical = 2.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center
@@ -1272,6 +1302,12 @@ private fun DuniaKitaApp() {
                         roomMessage = roomMessage,
                         avatarPath = profileImagePath,
                         imageLoader = profileImageLoader,
+                        dailyMood = dailyMood,
+                        onDailyMoodChange = { mood ->
+                            dailyMood = mood
+                            dailyMoodDate = todayMoodKey
+                            profilePrefs.edit().putString("daily_mood_date", todayMoodKey).putString("daily_mood", mood).apply()
+                        },
                         onOpenTab = { selectedTab = it },
                         modifier = Modifier.padding(padding)
                     )
@@ -1934,7 +1970,9 @@ private fun MoreScreen(
     onEditProfile: () -> Unit
 ) {
     Column(
-        modifier.fillMaxSize().background(Color.Transparent).padding(18.dp),
+        modifier.fillMaxSize().background(Color.Transparent)
+            .verticalScroll(rememberScrollState())
+            .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         var showDailyNote by rememberSaveable { mutableStateOf(false) }
@@ -2050,7 +2088,7 @@ private fun MoreScreen(
                 Text("APP", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(3.dp))
         Surface(color = White, shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Line)) {
             Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Lock, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
@@ -2438,11 +2476,15 @@ private fun HomeScreen(
     roomMessage: String,
     avatarPath: String,
     imageLoader: ImageLoader,
+    dailyMood: String,
+    onDailyMoodChange: (String) -> Unit,
     onOpenTab: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.fillMaxSize().background(Color.Transparent).padding(horizontal = 18.dp, vertical = 17.dp),
+        modifier = modifier.fillMaxSize().background(Color.Transparent)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 17.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2501,6 +2543,64 @@ private fun HomeScreen(
             }
         }
 
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = White,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, Line)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(13.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("CHECK-IN HARIAN", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Text("Hari ini terasa bagaimana?", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text(
+                        if (dailyMood.isBlank()) "Belum diisi" else "Tersimpan",
+                        color = Muted,
+                        fontSize = 9.sp
+                    )
+                }
+                val moods = listOf(
+                    "Senang" to Icons.Outlined.SentimentVerySatisfied,
+                    "Tenang" to Icons.Outlined.SentimentSatisfied,
+                    "Biasa" to Icons.Outlined.SentimentNeutral,
+                    "Lelah" to Icons.Outlined.SentimentDissatisfied
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    moods.forEach { (label, icon) ->
+                        val selected = dailyMood == label
+                        Surface(
+                            modifier = Modifier.weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onDailyMoodChange(if (selected) "" else label) },
+                            color = if (selected) Color(0xFFE8EAED) else Color(0xFFF7F7F5),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, if (selected) Ink else Line)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(vertical = 9.dp, horizontal = 2.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(icon, contentDescription = label, tint = Ink, modifier = Modifier.size(19.dp))
+                                Text(label, color = Ink, fontSize = 9.sp, maxLines = 1,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                            }
+                        }
+                    }
+                }
+                Text(
+                    "Check-in hanya tersimpan di perangkat ini.",
+                    color = Muted,
+                    fontSize = 9.sp
+                )
+            }
+        }
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "AKSES CEPAT",
@@ -2553,7 +2653,7 @@ private fun HomeScreen(
             }
         }
 
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(3.dp))
 
         Surface(
             modifier = Modifier.fillMaxWidth().clickable { onOpenTab(2) },
@@ -2594,7 +2694,9 @@ private fun PairScreen(
     onJoin: () -> Unit
 ) {
     Column(
-        modifier = modifier.fillMaxSize().background(Color.Transparent).padding(horizontal = 17.dp, vertical = 13.dp),
+        modifier = modifier.fillMaxSize().background(Color.Transparent)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 17.dp, vertical = 13.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         Text("RUANG BERSAMA", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
@@ -2668,7 +2770,7 @@ private fun PairScreen(
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(3.dp))
         Text(
             "$roomMessage  •  Belum ada sinkronisasi online.",
             color = Muted, fontSize = 9.sp, lineHeight = 13.sp, maxLines = 2

@@ -3,10 +3,13 @@
 Dunia Kita adalah aplikasi Android native untuk membuat ruang privat bersama teman atau keluarga. Tahap awal menggunakan Kotlin dan Jetpack Compose.
 
 ## Fitur awal
-- Beranda dengan ringkasan ruang bersama.
-- Tab Kenangan, Pet Virtual, dan Tanggal Spesial (tampilan awal).
+- Beranda dengan ringkasan ruang, akses cepat, dan check-in suasana hati harian yang disimpan lokal.
+- Navigasi bawah dengan status tab yang dapat diakses dan tombol Kembali Android menuju Beranda.
+- Tab Peta OpenStreetMap, Ruang, Kenangan, Profil, catatan harian, agenda, serta tanggal spesial.
 - Desain sederhana dengan Material 3.
 - Struktur siap dikembangkan untuk autentikasi dan backend.
+
+Check-in suasana hati, profil, catatan, agenda, dan kenangan pada fondasi ini disimpan di perangkat. Belum ada akun atau sinkronisasi cloud antarperangkat.
 
 ## Teknologi
 - Kotlin
