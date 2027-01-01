@@ -122,12 +122,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Ink = Color(0xFF202124)
-private val Muted = Color(0xFF85868A)
-private val Canvas = Color(0xFFF6F5F2)
-private val SoftGray = Color(0xFFEAE9E5)
+private val Ink = Color(0xFF1D2024)
+private val Muted = Color(0xFF707780)
+private val Canvas = Color(0xFFF3F4F6)
+private val SoftGray = Color(0xFFE8EAED)
 private val White = Color(0xFFFFFFFF)
-private val Line = Color(0xFFE5E3DE)
+private val Line = Color(0xFFE0E3E7)
 
 private data class DeviceStatus(
     val networkTitle: String,
@@ -305,18 +305,18 @@ private fun DeviceStatusPanel(status: DeviceStatus, modifier: Modifier = Modifie
         shadowElevation = 1.dp
     ) {
         Column(
-            Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("STATUS PERANGKAT", color = Muted, fontSize = 8.sp,
+                Text("STATUS PERANGKAT", color = Muted, fontSize = 12.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = 1.25.sp)
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.size(6.dp).clip(CircleShape)
                     .background(if (status.hasNetwork) Color(0xFF398A68) else Muted))
                 Spacer(Modifier.width(5.dp))
                 Text(if (status.hasNetwork) "TERHUBUNG" else "OFFLINE",
-                    color = Muted, fontSize = 8.sp, fontWeight = FontWeight.SemiBold,
+                    color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.35.sp)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -331,9 +331,9 @@ private fun DeviceStatusPanel(status: DeviceStatus, modifier: Modifier = Modifie
                     )
                     Spacer(Modifier.width(8.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(status.networkTitle, color = Ink, fontSize = 10.sp,
+                        Text(status.networkTitle, color = Ink, fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text(status.networkDetail, color = Muted, fontSize = 8.sp, maxLines = 1)
+                        Text(status.networkDetail, color = Muted, fontSize = 12.sp, maxLines = 1)
                     }
                 }
                 Box(Modifier.width(1.dp).height(30.dp).background(Line))
@@ -347,9 +347,9 @@ private fun DeviceStatusPanel(status: DeviceStatus, modifier: Modifier = Modifie
                     )
                     Spacer(Modifier.width(7.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Baterai", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Baterai", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Text(status.batteryDetail, color = if (status.isCharging) Color(0xFF278653) else Muted,
-                            fontSize = 8.sp, maxLines = 1)
+                            fontSize = 12.sp, maxLines = 1)
                     }
                 }
                 Box(Modifier.width(1.dp).height(30.dp).background(Line))
@@ -360,9 +360,9 @@ private fun DeviceStatusPanel(status: DeviceStatus, modifier: Modifier = Modifie
                         background = if (status.screenOn) Canvas else SoftGray)
                     Spacer(Modifier.width(7.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Layar", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Layar", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Text(if (status.screenOn) "Aktif" else "Mati",
-                            color = if (status.screenOn) Ink else Muted, fontSize = 8.sp, maxLines = 1)
+                            color = if (status.screenOn) Ink else Muted, fontSize = 12.sp, maxLines = 1)
                     }
                 }
             }
@@ -791,7 +791,7 @@ private fun GiphyPickerDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("GIF dari GIPHY", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("Pilih animasi untuk foto profil.", color = Muted, fontSize = 10.sp)
+                        Text("Pilih animasi untuk foto profil.", color = Muted, fontSize = 12.sp)
                     }
                     TextButton(onClick = onDismiss) { Text("Tutup", color = Muted) }
                 }
@@ -831,7 +831,7 @@ private fun GiphyPickerDialog(
                         CircularProgressIndicator(color = Ink, modifier = Modifier.size(25.dp), strokeWidth = 2.dp)
                     }
                 } else if (results.isEmpty()) {
-                    Text(message, color = Muted, fontSize = 11.sp, modifier = Modifier.padding(vertical = 22.dp))
+                    Text(message, color = Muted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 22.dp))
                 } else {
                     LazyColumn(
                         modifier = Modifier.weight(1f, fill = false).heightIn(max = 430.dp),
@@ -862,14 +862,14 @@ private fun GiphyPickerDialog(
                                     contentScale = ContentScale.Crop
                                 )
                                 Spacer(Modifier.width(10.dp))
-                                Text(gif.title.ifBlank { "GIF dari GIPHY" }, color = Ink, fontSize = 11.sp, maxLines = 2)
+                                Text(gif.title.ifBlank { "GIF dari GIPHY" }, color = Ink, fontSize = 12.sp, maxLines = 2)
                                 Spacer(Modifier.weight(1f))
                                 Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = "Pilih GIF", tint = Muted)
                             }
                         }
                     }
                 }
-                Text("Powered by GIPHY", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.End).padding(top = 8.dp))
+                Text("Powered by GIPHY", color = Muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.End).padding(top = 8.dp))
             }
         }
     }
@@ -1239,8 +1239,8 @@ private fun DuniaKitaApp() {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(66.dp)
-                                    .padding(horizontal = 5.dp, vertical = 4.dp),
+                                    .height(72.dp)
+                                    .padding(horizontal = 5.dp, vertical = 5.dp),
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1262,8 +1262,8 @@ private fun DuniaKitaApp() {
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .width(43.dp)
-                                                .height(31.dp)
+                                                .width(46.dp)
+                                                .height(34.dp)
                                                 .clip(RoundedCornerShape(11.dp))
                                                 .background(
                                                     if (selected) Color(0xFFE7E9EC)
@@ -1275,14 +1275,14 @@ private fun DuniaKitaApp() {
                                                 imageVector = icons[index],
                                                 contentDescription = label,
                                                 tint = if (selected) Ink else Muted,
-                                                modifier = Modifier.size(21.dp)
+                                                modifier = Modifier.size(22.dp)
                                             )
                                         }
                                         Spacer(Modifier.height(2.dp))
                                         Text(
                                             text = label,
                                             color = if (selected) Ink else Muted,
-                                            fontSize = 10.sp,
+                                            fontSize = 12.sp,
                                             maxLines = 1,
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                             letterSpacing = 0.sp
@@ -1452,7 +1452,7 @@ private fun DuniaKitaApp() {
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("Foto profil", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Text("Foto biasa atau GIF animasi dari galeri.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp)
+                                Text("Foto biasa atau GIF animasi dari galeri.", color = Muted, fontSize = 12.sp, lineHeight = 14.sp)
                                 TextButton(
                                     onClick = {
                                         profilePicker.launch(
@@ -1461,13 +1461,13 @@ private fun DuniaKitaApp() {
                                     },
                                     contentPadding = PaddingValues(0.dp)
                                 ) {
-                                    Text("Pilih dari galeri", color = Ink, fontSize = 11.sp)
+                                    Text("Pilih dari galeri", color = Ink, fontSize = 12.sp)
                                 }
                                 TextButton(
                                     onClick = { showGiphyPicker = true },
                                     contentPadding = PaddingValues(0.dp)
                                 ) {
-                                    Text("Cari GIF GIPHY", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Cari GIF GIPHY", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -1587,6 +1587,26 @@ private fun DuniaKitaApp() {
     }
 }
 
+private fun openStreetMapEmbedUrl(location: Location?): String {
+    val latitude = location?.latitude ?: -6.9175
+    val longitude = location?.longitude ?: 107.6191
+    val latitudeSpan = if (location == null) 0.12 else 0.045
+    val longitudeSpan = if (location == null) 0.14 else 0.055
+    fun number(value: Double) = String.format(Locale.US, "%.5f", value)
+    val bbox = listOf(
+        longitude - longitudeSpan,
+        latitude - latitudeSpan,
+        longitude + longitudeSpan,
+        latitude + latitudeSpan
+    ).joinToString("%2C") { number(it) }
+    val marker = if (location != null) {
+        "&marker=${number(latitude)}%2C${number(longitude)}"
+    } else {
+        ""
+    }
+    return "https://www.openstreetmap.org/export/embed.html?bbox=$bbox&layer=mapnik$marker"
+}
+
 @Composable
 private fun MapScreen(
     modifier: Modifier = Modifier,
@@ -1596,37 +1616,40 @@ private fun MapScreen(
 ) {
     val context = LocalContext.current
     val deviceStatus = rememberDeviceStatus(context)
+    var mapLoading by remember { mutableStateOf(true) }
+    var mapError by remember { mutableStateOf(false) }
+    var mapView by remember { mutableStateOf<WebView?>(null) }
     var appliedLocationKey by remember { mutableStateOf<String?>(null) }
 
     Column(modifier.fillMaxSize().background(Color.Transparent).padding(top = 8.dp)) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 7.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    "PETA BERSAMA",
+                    "PETA & LOKASI",
                     color = Muted,
-                    fontSize = 9.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.4.sp
+                    letterSpacing = 1.2.sp
                 )
-                Text("Jelajahi dunia.", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("Jelajahi sekitar.", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             }
             OutlinedButton(
                 onClick = onRequestLocation,
-                shape = RoundedCornerShape(13.dp),
-                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
                 border = BorderStroke(1.dp, Line)
             ) {
                 Icon(
                     Icons.Outlined.MyLocation,
                     contentDescription = null,
-                    modifier = Modifier.size(17.dp),
+                    modifier = Modifier.size(18.dp),
                     tint = Ink
                 )
                 Spacer(Modifier.width(6.dp))
-                Text("Lokasi saya", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text("Lokasi saya", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -1634,318 +1657,173 @@ private fun MapScreen(
             locationMessage,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 2.dp),
             color = Muted,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
             maxLines = 2
         )
 
         DeviceStatusPanel(
             status = deviceStatus,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
         )
 
-        AndroidView(
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .padding(start = 13.dp, end = 13.dp, top = 7.dp, bottom = 10.dp)
-                .clip(RoundedCornerShape(20.dp)),
-            factory = { viewContext ->
-                WebView(viewContext).apply {
-                    setBackgroundColor(android.graphics.Color.rgb(239, 240, 241))
-                    isVerticalScrollBarEnabled = false
-                    isHorizontalScrollBarEnabled = false
-                    overScrollMode = android.view.View.OVER_SCROLL_NEVER
-                    settings.apply {
-                        javaScriptEnabled = true
-                        domStorageEnabled = true
-                        loadsImagesAutomatically = true
-                        blockNetworkImage = false
-                        allowContentAccess = true
-                        useWideViewPort = true
-                        loadWithOverviewMode = true
-                        setSupportZoom(true)
-                        builtInZoomControls = true
-                        displayZoomControls = false
-                        cacheMode = WebSettings.LOAD_DEFAULT
-                        userAgentString = "$userAgentString DuniaKita/1.0"
-                        mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    }
-                    webChromeClient = WebChromeClient()
-                    webViewClient = object : WebViewClient() {
-                        override fun onPageFinished(view: WebView, url: String) {
-                            super.onPageFinished(view, url)
-                            view.postDelayed({
-                                view.evaluateJavascript(
-                                    "if(window.dkResize){window.dkResize();}",
-                                    null
-                                )
-                            }, 250)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0xFFE7EBEF))
+        ) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { viewContext ->
+                    WebView(viewContext).apply {
+                        setBackgroundColor(android.graphics.Color.rgb(231, 235, 239))
+                        isVerticalScrollBarEnabled = false
+                        isHorizontalScrollBarEnabled = false
+                        overScrollMode = android.view.View.OVER_SCROLL_NEVER
+                        settings.apply {
+                            javaScriptEnabled = true
+                            domStorageEnabled = true
+                            loadsImagesAutomatically = true
+                            blockNetworkImage = false
+                            allowContentAccess = true
+                            useWideViewPort = true
+                            loadWithOverviewMode = true
+                            setSupportZoom(true)
+                            builtInZoomControls = true
+                            displayZoomControls = false
+                            cacheMode = WebSettings.LOAD_DEFAULT
+                            userAgentString = "${userAgentString} DuniaKita/1.1"
+                            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         }
+                        webChromeClient = WebChromeClient()
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                                super.onPageStarted(view, url, favicon)
+                                mapLoading = true
+                                mapError = false
+                            }
 
-                        override fun onReceivedError(
-                            view: WebView,
-                            request: android.webkit.WebResourceRequest,
-                            error: android.webkit.WebResourceError
-                        ) {
-                            super.onReceivedError(view, request, error)
-                            val mapHost = request.url.host.orEmpty()
-                            if (!request.isForMainFrame &&
-                                (mapHost.contains("openstreetmap.org") ||
-                                    mapHost.contains("jsdelivr.net"))
+                            override fun onPageFinished(view: WebView, url: String) {
+                                super.onPageFinished(view, url)
+                                mapLoading = false
+                                mapError = false
+                            }
+
+                            override fun onReceivedError(
+                                view: WebView,
+                                request: android.webkit.WebResourceRequest,
+                                error: android.webkit.WebResourceError
                             ) {
-                                view.post {
-                                    view.evaluateJavascript(
-                                        "if(window.dkShowMapError){window.dkShowMapError();}",
-                                        null
-                                    )
+                                super.onReceivedError(view, request, error)
+                                if (request.isForMainFrame) {
+                                    mapLoading = false
+                                    mapError = true
                                 }
                             }
-                            if (request.isForMainFrame) {
-                                view.loadDataWithBaseURL(
-                                    "https://www.openstreetmap.org/",
-                                    """
-                                    <!doctype html><html lang="id"><head>
-                                    <meta name="viewport" content="width=device-width, initial-scale=1">
-                                    <style>
-                                      html,body{margin:0;width:100%;height:100%;background:#f1f2f3}
-                                      body{display:flex;align-items:center;justify-content:center;padding:24px;
-                                      box-sizing:border-box;color:#202124;font:14px Arial,sans-serif;text-align:center}
-                                      button{margin-top:12px;padding:11px 16px;border:0;border-radius:12px;
-                                      background:#202124;color:white;font-weight:600}
-                                    </style></head><body><div>
-                                      <strong>Halaman peta terganggu</strong>
-                                      <p>Periksa koneksi internet, lalu muat ulang peta.</p>
-                                      <button onclick="location.reload()">Coba lagi</button>
-                                    </div></body></html>
-                                    """.trimIndent(),
-                                    "text/html",
-                                    "UTF-8",
-                                    null
-                                )
-                            }
-                        }
-                        override fun onReceivedHttpError(
-                            view: WebView,
-                            request: android.webkit.WebResourceRequest,
-                            errorResponse: android.webkit.WebResourceResponse
-                        ) {
-                            super.onReceivedHttpError(view, request, errorResponse)
-                            val mapHost = request.url.host.orEmpty()
-                            if ((mapHost.contains("openstreetmap.org") ||
-                                    mapHost.contains("jsdelivr.net")) &&
-                                errorResponse.statusCode >= 400
+
+                            override fun onReceivedHttpError(
+                                view: WebView,
+                                request: android.webkit.WebResourceRequest,
+                                errorResponse: android.webkit.WebResourceResponse
                             ) {
-                                view.post {
-                                    view.evaluateJavascript(
-                                        "if(window.dkShowMapError){window.dkShowMapError();}",
-                                        null
-                                    )
+                                super.onReceivedHttpError(view, request, errorResponse)
+                                if (request.isForMainFrame && errorResponse.statusCode >= 400) {
+                                    mapLoading = false
+                                    mapError = true
                                 }
                             }
                         }
+                        val locationKey = location?.let { "${it.latitude},${it.longitude}" } ?: "default"
+                        appliedLocationKey = locationKey
+                        loadUrl(openStreetMapEmbedUrl(location))
+                        mapView = this
                     }
-
-                    val initialMapUrl =
-                        "https://www.openstreetmap.org/export/embed.html?bbox=107.55%2C-6.96%2C107.69%2C-6.86&layer=mapnik"
-                    loadDataWithBaseURL(
-                        null,
-                        """
-                        <!doctype html>
-                        <html lang="id">
-                        <head>
-                          <meta charset="utf-8">
-                          <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-                          <style>
-                            *{box-sizing:border-box}
-                            html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#edf0f2}
-                            #map,#map-fallback{position:absolute;inset:0;width:100%;height:100%;border:0}
-                            #map{z-index:1}
-                            #map-fallback{display:none;z-index:1;background:#edf0f2}
-                            #map-message{position:absolute;z-index:1000;left:14px;right:14px;bottom:14px;
-                              display:flex;align-items:center;gap:10px;padding:12px 13px;border-radius:14px;
-                              background:rgba(255,255,255,.97);border:1px solid #e4e6e8;
-                              color:#30343a;font:12px Arial,sans-serif;box-shadow:0 4px 18px rgba(20,24,28,.10)}
-                            #map-message[hidden]{display:none}
-                            #retry{margin-left:auto;border:0;border-radius:10px;padding:9px 11px;
-                              background:#202124;color:#fff;font-size:11px;font-weight:600;white-space:nowrap}
-                            .leaflet-control-attribution{font-size:10px!important}
-                            .dk-user-dot{width:18px;height:18px;border:3px solid #fff;border-radius:50%;
-                              background:#2879e8;box-shadow:0 1px 7px rgba(0,0,0,.35)}
-                          </style>
-                        </head>
-                        <body>
-                          <div id="map" aria-label="Peta interaktif OpenStreetMap"></div>
-                          <iframe id="map-fallback" title="Peta OpenStreetMap cadangan"
-                            src="$initialMapUrl" loading="eager" allowfullscreen></iframe>
-                          <div id="map-message">
-                            <span id="map-message-text">Memuat peta…</span>
-                            <button id="retry" onclick="retryMap()">Coba lagi</button>
-                          </div>
-                          <script>
-                            const mapElement=document.getElementById('map');
-                            const fallbackFrame=document.getElementById('map-fallback');
-                            const message=document.getElementById('map-message');
-                            const messageText=document.getElementById('map-message-text');
-                            let map=null;
-                            let tiles=null;
-                            let userMarker=null;
-                            let accuracyCircle=null;
-                            let loadedTiles=0;
-                            let loadingTimer=null;
-                            let pendingLocation=null;
-
-                            function showMessage(text){
-                              messageText.textContent=text;
-                              message.hidden=false;
-                            }
-                            function hideMessage(){
-                              if(loadingTimer) clearTimeout(loadingTimer);
-                              message.hidden=true;
-                            }
-                            function useFallback(reason){
-                              mapElement.style.display='none';
-                              fallbackFrame.style.display='block';
-                              showMessage(reason || 'Menampilkan peta OpenStreetMap cadangan.');
-                            }
-                            fallbackFrame.addEventListener('load',()=>{
-                              if(fallbackFrame.style.display==='block'){
-                                showMessage('Peta cadangan siap. © OpenStreetMap contributors');
-                                setTimeout(()=>{message.hidden=true;},2400);
-                              }
-                            });
-
-                            function updateFallbackLocation(lat,lon){
-                              const dLat=0.045;
-                              const dLon=0.055;
-                              const bounds=[lon-dLon,lat-dLat,lon+dLon,lat+dLat].join('%2C');
-                              fallbackFrame.src='https://www.openstreetmap.org/export/embed.html?bbox='+
-                                bounds+'&layer=mapnik&marker='+encodeURIComponent(lat+','+lon);
-                            }
-                            function setUserLocation(lat,lon){
-                              const latitude=Number(lat);
-                              const longitude=Number(lon);
-                              if(!Number.isFinite(latitude)||!Number.isFinite(longitude)) return;
-                              pendingLocation=[latitude,longitude];
-                              if(!map){
-                                updateFallbackLocation(latitude,longitude);
-                                return;
-                              }
-                              const point=[latitude,longitude];
-                              if(!userMarker){
-                                userMarker=L.marker(point,{
-                                  title:'Lokasi perangkat',
-                                  keyboard:false,
-                                  icon:L.divIcon({
-                                    className:'',
-                                    html:'<div class="dk-user-dot"></div>',
-                                    iconSize:[18,18],
-                                    iconAnchor:[9,9]
-                                  })
-                                }).addTo(map).bindPopup('Lokasi perangkat');
-                                accuracyCircle=L.circle(point,{
-                                  radius:35,
-                                  color:'#2879e8',
-                                  weight:1,
-                                  opacity:.5,
-                                  fillColor:'#2879e8',
-                                  fillOpacity:.08
-                                }).addTo(map);
-                              }else{
-                                userMarker.setLatLng(point);
-                                accuracyCircle.setLatLng(point);
-                              }
-                              map.setView(point,16,{animate:true});
-                              userMarker.openPopup();
-                            }
-
-                            window.dkSetUserLocation=setUserLocation;
-                            window.dkShowMapError=function(){
-                              if(loadedTiles===0) showMessage('Peta belum berhasil dimuat. Periksa koneksi lalu coba lagi.');
-                            };
-                            window.dkResize=function(){
-                              if(map) setTimeout(()=>map.invalidateSize(),100);
-                            };
-                            function retryMap(){
-                              if(map&&tiles){
-                                loadedTiles=0;
-                                showMessage('Memuat ulang peta…');
-                                tiles.redraw();
-                                loadingTimer=setTimeout(()=>{
-                                  if(loadedTiles===0) showMessage('Peta belum merespons. Periksa koneksi internet.');
-                                },16000);
-                              }else{
-                                window.location.reload();
-                              }
-                            }
-
-                            const css=document.createElement('link');
-                            css.rel='stylesheet';
-                            css.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';
-                            css.onerror=()=>useFallback('Peta interaktif tidak tersedia. Menampilkan peta cadangan.');
-                            document.head.appendChild(css);
-                            const script=document.createElement('script');
-                            script.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
-                            script.onerror=()=>useFallback('Peta interaktif tidak tersedia. Menampilkan peta cadangan.');
-                            script.onload=()=>{
-                              if(!window.L){useFallback('Komponen peta gagal dimuat.');return;}
-                              try{
-                                map=L.map('map',{
-                                  zoomControl:false,
-                                  attributionControl:true,
-                                  preferCanvas:true
-                                }).setView([-6.9175,107.6191],12);
-                                L.control.zoom({position:'bottomright'}).addTo(map);
-                                tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-                                  maxZoom:19,
-                                  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-                                  updateWhenIdle:true,
-                                  keepBuffer:2
-                                }).addTo(map);
-                                tiles.on('tileload',()=>{
-                                  loadedTiles+=1;
-                                  hideMessage();
-                                });
-                                tiles.on('tileerror',()=>{
-                                  if(loadedTiles===0) showMessage('Sebagian peta belum termuat. Periksa koneksi internet.');
-                                });
-                                loadingTimer=setTimeout(()=>{
-                                  if(loadedTiles===0) showMessage('Peta belum merespons. Coba muat ulang.');
-                                },18000);
-                                setTimeout(()=>map.invalidateSize(),250);
-                                if(pendingLocation) setUserLocation(pendingLocation[0],pendingLocation[1]);
-                                if(window.dkPendingLocation) setUserLocation(window.dkPendingLocation[0],window.dkPendingLocation[1]);
-                              }catch(error){
-                                useFallback('Peta interaktif mengalami gangguan. Menampilkan peta cadangan.');
-                              }
-                            };
-                            document.head.appendChild(script);
-                            if(window.dkPendingLocation) pendingLocation=window.dkPendingLocation;
-                          </script>
-                        </body>
-                        </html>
-                        """.trimIndent(),
-                        "text/html",
-                        "UTF-8",
-                        null
-                    )
+                },
+                update = { view ->
+                    val locationKey = location?.let { "${it.latitude},${it.longitude}" } ?: "default"
+                    if (locationKey != appliedLocationKey) {
+                        appliedLocationKey = locationKey
+                        view.loadUrl(openStreetMapEmbedUrl(location))
+                    }
                 }
-            },
-            update = { webView ->
-                location?.let { current ->
-                    val latitude = current.latitude
-                    val longitude = current.longitude
-                    val key = "$latitude,$longitude"
-                    if (key != appliedLocationKey) {
-                        appliedLocationKey = key
-                        webView.evaluateJavascript(
-                            "window.dkPendingLocation=[$latitude,$longitude];" +
-                                "if(window.dkSetUserLocation){window.dkSetUserLocation($latitude,$longitude);}",
-                            null
+            )
+
+            if (mapLoading && !mapError) {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
+                    color = Color(0xFDFDFDFD),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Line),
+                    shadowElevation = 1.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(15.dp),
+                            strokeWidth = 2.dp,
+                            color = Ink
                         )
+                        Text("Memuat peta OpenStreetMap…", color = Ink, fontSize = 11.sp)
                     }
                 }
             }
-        )
+
+            if (mapError) {
+                Surface(
+                    modifier = Modifier.align(Alignment.Center).padding(18.dp),
+                    color = White,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, Line),
+                    shadowElevation = 2.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Icon(Icons.Outlined.Map, contentDescription = null, tint = Ink, modifier = Modifier.size(30.dp))
+                        Text("Peta belum tersambung", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Periksa koneksi internet, lalu coba muat ulang. Peta membutuhkan internet.",
+                            color = Muted,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 17.sp
+                        )
+                        Button(
+                            onClick = {
+                                mapError = false
+                                mapLoading = true
+                                mapView?.reload()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Ink)
+                        ) {
+                            Text("Muat ulang peta", color = White, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+
+            Surface(
+                modifier = Modifier.align(Alignment.BottomStart).padding(9.dp),
+                color = Color(0xFDFDFDFD),
+                shape = RoundedCornerShape(9.dp),
+                border = BorderStroke(1.dp, Line)
+            ) {
+                Text(
+                    "© OpenStreetMap contributors",
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                    color = Muted,
+                    fontSize = 10.sp
+                )
+            }
+        }
     }
 }
 
@@ -1977,7 +1855,7 @@ private fun MoreScreen(
     ) {
         var showDailyNote by rememberSaveable { mutableStateOf(false) }
         var draftDailyNote by rememberSaveable { mutableStateOf(dailyNote) }
-        Text("AKUN & APLIKASI", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        Text("AKUN & APLIKASI", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
         Text("Profil & lainnya.", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
 
         Surface(
@@ -1997,10 +1875,10 @@ private fun MoreScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(name.ifBlank { "Pengguna Dunia Kita" }, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text(bio.ifBlank { "Tambahkan bio singkat." }, color = Muted, fontSize = 10.sp, maxLines = 2, lineHeight = 14.sp)
+                    Text(bio.ifBlank { "Tambahkan bio singkat." }, color = Muted, fontSize = 12.sp, maxLines = 2, lineHeight = 14.sp)
                 }
                 TextButton(onClick = onEditProfile, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                    Text("Edit", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Edit", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -2014,9 +1892,9 @@ private fun MoreScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Latar aplikasi", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("Efek bergerak halus · tersimpan otomatis", color = Muted, fontSize = 9.sp)
+                        Text("Efek bergerak halus · tersimpan otomatis", color = Muted, fontSize = 12.sp)
                     }
-                    Text("VISUAL", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text("VISUAL", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 }
                 val backgroundOptions = listOf(
                     "RAY" to "Ray", "BOKEH" to "Bokeh",
@@ -2035,7 +1913,7 @@ private fun MoreScreen(
                                 Text(
                                     (if (selected) "✓  " else "") + option.second,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                                    color = Ink, fontSize = 10.sp,
+                                    color = Ink, fontSize = 12.sp,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                     maxLines = 1
                                 )
@@ -2044,12 +1922,12 @@ private fun MoreScreen(
                     }
                 }
                 if (backgroundStyle == "AUTO_RAIN") {
-                    Text(weatherStatus, color = Muted, fontSize = 9.sp, lineHeight = 13.sp)
+                    Text(weatherStatus, color = Muted, fontSize = 12.sp, lineHeight = 13.sp)
                 }
             }
         }
 
-        Text("MENU", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+        Text("MENU", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FeatureCard(
                 "Catatan pribadi",
@@ -2081,11 +1959,11 @@ private fun MoreScreen(
                 Icon(Icons.Outlined.Code, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
                 Column {
-                    Text("Developer", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Dunia Kita · Pengembangan aplikasi", color = Muted, fontSize = 10.sp)
+                    Text("Developer", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Dunia Kita · Pengembangan aplikasi", color = Muted, fontSize = 12.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("APP", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("APP", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
         }
         Spacer(Modifier.height(3.dp))
@@ -2093,7 +1971,7 @@ private fun MoreScreen(
             Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Lock, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("Profil dan foto tersimpan di perangkat ini. Belum dibagikan secara online.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                Text("Profil dan foto tersimpan di perangkat ini. Belum dibagikan secara online.", color = Muted, fontSize = 12.sp, lineHeight = 15.sp)
             }
         }
         if (showDailyNote) {
@@ -2102,7 +1980,7 @@ private fun MoreScreen(
                 title = { Text("Catatan pribadi", color = Ink, fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("Simpan pengingat atau hal yang ingin kamu ingat. Catatan hanya tersimpan di perangkat ini.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                        Text("Simpan pengingat atau hal yang ingin kamu ingat. Catatan hanya tersimpan di perangkat ini.", color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
                         OutlinedTextField(
                             value = draftDailyNote,
                             onValueChange = { if (it.length <= 500) draftDailyNote = it },
@@ -2112,13 +1990,13 @@ private fun MoreScreen(
                             placeholder = { Text("Tulis catatan…") },
                             shape = RoundedCornerShape(13.dp)
                         )
-                        Text("${draftDailyNote.length}/500", color = Muted, fontSize = 9.sp, modifier = Modifier.align(Alignment.End))
+                        Text("${draftDailyNote.length}/500", color = Muted, fontSize = 12.sp, modifier = Modifier.align(Alignment.End))
                         Divider(color = Line)
                         val dailyTasks = listOf("Rapikan ruang", "Selesaikan satu prioritas", "Siapkan keperluan besok")
                         val completedTasks = dailyTasks.indices.count { dailyTaskMask and (1 shl it) != 0 }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Agenda hari ini", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            Text("$completedTasks dari ${dailyTasks.size} selesai", color = Muted, fontSize = 9.sp)
+                            Text("$completedTasks dari ${dailyTasks.size} selesai", color = Muted, fontSize = 12.sp)
                         }
                         dailyTasks.forEachIndexed { index, task ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2129,11 +2007,11 @@ private fun MoreScreen(
                                         onDailyTaskMaskChange(nextMask)
                                     }
                                 )
-                                Text(task, color = Ink, fontSize = 11.sp)
+                                Text(task, color = Ink, fontSize = 12.sp)
                             }
                         }
                         TextButton(onClick = { onDailyTaskMaskChange(0) }, contentPadding = PaddingValues(0.dp)) {
-                            Text("Reset agenda", color = Muted, fontSize = 10.sp)
+                            Text("Reset agenda", color = Muted, fontSize = 12.sp)
                         }
                     }
                 },
@@ -2185,7 +2063,7 @@ private fun SpecialDatesDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Tanggal spesial", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text("Simpan momen yang ingin kalian ingat.", color = Muted, fontSize = 10.sp)
+                        Text("Simpan momen yang ingin kalian ingat.", color = Muted, fontSize = 12.sp)
                     }
                     TextButton(onClick = onDismiss) { Text("Tutup", color = Muted) }
                 }
@@ -2197,8 +2075,8 @@ private fun SpecialDatesDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Pengingat otomatis", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Sekitar 09.00, sehari sebelum dan hari-H", color = Muted, fontSize = 9.sp)
+                        Text("Pengingat otomatis", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Sekitar 09.00, sehari sebelum dan hari-H", color = Muted, fontSize = 12.sp)
                     }
                     Switch(
                         checked = remindersEnabled,
@@ -2250,7 +2128,7 @@ private fun SpecialDatesDialog(
                 ) {
                     Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = Ink, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(selectedDate?.let { formatSpecialDate(it) } ?: "Pilih tanggal", color = Ink, fontSize = 11.sp)
+                    Text(selectedDate?.let { formatSpecialDate(it) } ?: "Pilih tanggal", color = Ink, fontSize = 12.sp)
                 }
                 Button(
                     onClick = {
@@ -2273,16 +2151,16 @@ private fun SpecialDatesDialog(
                         disabledContentColor = Muted
                     )
                 ) {
-                    Text("Simpan tanggal", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Simpan tanggal", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
-                if (message.isNotBlank()) Text(message, color = Muted, fontSize = 10.sp)
+                if (message.isNotBlank()) Text(message, color = Muted, fontSize = 12.sp)
                 Divider(color = Line)
-                Text("MOMEN TERSIMPAN", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Text("MOMEN TERSIMPAN", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                 if (items.isEmpty()) {
                     Text(
                         "Belum ada tanggal. Tambahkan hari penting agar hitung mundurnya muncul di sini.",
                         color = Muted,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         lineHeight = 16.sp,
                         modifier = Modifier.padding(vertical = 12.dp)
                     )
@@ -2307,7 +2185,7 @@ private fun SpecialDatesDialog(
                                         Text(
                                             formatSpecialDate(item.dateMillis),
                                             color = Muted,
-                                            fontSize = 11.sp,
+                                            fontSize = 12.sp,
                                             maxLines = 1
                                         )
                                         Text(
@@ -2317,7 +2195,7 @@ private fun SpecialDatesDialog(
                                                 else -> "$days hari lagi"
                                             },
                                             color = Ink,
-                                            fontSize = 10.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Medium
                                         )
                                     }
@@ -2332,7 +2210,7 @@ private fun SpecialDatesDialog(
                 Text(
                     "Disimpan secara lokal di perangkat ini, belum tersinkron ke perangkat lain.",
                     color = Muted,
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     lineHeight = 13.sp
                 )
             }
@@ -2365,7 +2243,7 @@ private fun WelcomeScreen(name: String, onNameChange: (String) -> Unit, onContin
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp
                     )
-                    Text("Ruang untuk cerita kalian", color = Muted, fontSize = 10.sp)
+                    Text("Ruang untuk cerita kalian", color = Muted, fontSize = 12.sp)
                 }
             }
 
@@ -2375,7 +2253,7 @@ private fun WelcomeScreen(name: String, onNameChange: (String) -> Unit, onContin
                 Text(
                     "RUANG PRIVAT, CERITA BERSAMA",
                     color = Muted,
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 1.35.sp
                 )
@@ -2463,7 +2341,7 @@ private fun WelcomeScreen(name: String, onNameChange: (String) -> Unit, onContin
                 Text(
                     "Profil awal tersimpan di perangkat ini.",
                     color = Muted,
-                    fontSize = 9.sp
+                    fontSize = 12.sp
                 )
             }
         }
@@ -2485,14 +2363,14 @@ private fun HomeScreen(
         modifier = modifier.fillMaxSize().background(Color.Transparent)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp, vertical = 17.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     "RUANG PRIBADI",
                     color = Muted,
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 1.4.sp
                 )
@@ -2517,13 +2395,13 @@ private fun HomeScreen(
             colors = CardDefaults.cardColors(containerColor = Ink)
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 19.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 21.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     "DUNIA KITA",
                     color = Color(0xFFBFC0BE),
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.6.sp
                 )
@@ -2537,7 +2415,7 @@ private fun HomeScreen(
                 Text(
                     "Satu tempat untuk momen dan cerita kalian.",
                     color = Color(0xFFD5D5D2),
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     lineHeight = 16.sp
                 )
             }
@@ -2555,13 +2433,13 @@ private fun HomeScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("CHECK-IN HARIAN", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                        Text("CHECK-IN HARIAN", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                         Text("Hari ini terasa bagaimana?", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Text(
                         if (dailyMood.isBlank()) "Belum diisi" else "Tersimpan",
                         color = Muted,
-                        fontSize = 9.sp
+                        fontSize = 12.sp
                     )
                 }
                 val moods = listOf(
@@ -2587,7 +2465,7 @@ private fun HomeScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(icon, contentDescription = label, tint = Ink, modifier = Modifier.size(19.dp))
-                                Text(label, color = Ink, fontSize = 9.sp, maxLines = 1,
+                                Text(label, color = Ink, fontSize = 12.sp, maxLines = 1,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                             }
                         }
@@ -2596,7 +2474,7 @@ private fun HomeScreen(
                 Text(
                     "Check-in hanya tersimpan di perangkat ini.",
                     color = Muted,
-                    fontSize = 9.sp
+                    fontSize = 12.sp
                 )
             }
         }
@@ -2605,12 +2483,12 @@ private fun HomeScreen(
             Text(
                 "AKSES CEPAT",
                 color = Muted,
-                fontSize = 9.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.4.sp
             )
             Spacer(Modifier.weight(1f))
-            Text("Pilih ruang", color = Muted, fontSize = 9.sp)
+            Text("Pilih ruang", color = Muted, fontSize = 12.sp)
         }
 
         Row(
@@ -2630,7 +2508,7 @@ private fun HomeScreen(
                     Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Kenangan", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Foto dan cerita", color = Muted, fontSize = 10.sp)
+                        Text("Foto dan cerita", color = Muted, fontSize = 12.sp)
                     }
                 }
             }
@@ -2647,7 +2525,7 @@ private fun HomeScreen(
                     Icon(Icons.Outlined.Map, contentDescription = null, tint = Ink, modifier = Modifier.size(22.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Peta", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Lokasi dan tempat", color = Muted, fontSize = 10.sp)
+                        Text("Lokasi dan tempat", color = Muted, fontSize = 12.sp)
                     }
                 }
             }
@@ -2668,16 +2546,16 @@ private fun HomeScreen(
                 Icon(Icons.Outlined.Link, contentDescription = null, tint = Ink, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Ruang bersama", fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 11.sp)
+                    Text("Ruang bersama", fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 12.sp)
                     Text(
                         roomMessage,
                         color = Muted,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         lineHeight = 13.sp,
                         maxLines = 2
                     )
                 }
-                Text("BUKA", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("BUKA", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             }
         }
     }
@@ -2699,11 +2577,11 @@ private fun PairScreen(
             .padding(horizontal = 17.dp, vertical = 13.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Text("RUANG BERSAMA", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+        Text("RUANG BERSAMA", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Dua sisi, satu ruang.", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("Hubungkan ruang privat lewat undangan.", color = Muted, fontSize = 11.sp)
+                Text("Hubungkan ruang privat lewat undangan.", color = Muted, fontSize = 12.sp)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RoomAvatar("A")
@@ -2720,7 +2598,7 @@ private fun PairScreen(
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text("Buat undangan", color = Ink, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("Kode ini masih demo di perangkat ini.", color = Muted, fontSize = 10.sp)
+                        Text("Kode ini masih demo di perangkat ini.", color = Muted, fontSize = 12.sp)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -2732,7 +2610,7 @@ private fun PairScreen(
                         contentPadding = PaddingValues(horizontal = 8.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Ink)
                     ) {
-                        Text(if (inviteCode.isBlank()) "Buat kode" else "Kode baru", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (inviteCode.isBlank()) "Buat kode" else "Kode baru", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                     if (inviteCode.isNotBlank()) {
                         Spacer(Modifier.width(10.dp))
@@ -2765,7 +2643,7 @@ private fun PairScreen(
                         contentPadding = PaddingValues(horizontal = 13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Ink)
                     ) {
-                        Text("Gabung", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Gabung", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -2773,7 +2651,7 @@ private fun PairScreen(
         Spacer(Modifier.height(3.dp))
         Text(
             "$roomMessage  •  Belum ada sinkronisasi online.",
-            color = Muted, fontSize = 9.sp, lineHeight = 13.sp, maxLines = 2
+            color = Muted, fontSize = 12.sp, lineHeight = 13.sp, maxLines = 2
         )
     }
 }
@@ -2809,7 +2687,7 @@ private fun FeatureCard(
             Icon(icon, contentDescription = title, tint = Ink, modifier = Modifier.size(25.dp))
             Spacer(Modifier.height(12.dp))
             Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Ink)
-            Text(subtitle, color = Muted, fontSize = 10.sp)
+            Text(subtitle, color = Muted, fontSize = 12.sp)
         }
     }
 }
@@ -2842,12 +2720,14 @@ private fun MemoriesScreen(
     }
 
     Column(
-        modifier.fillMaxSize().background(Color.Transparent).padding(horizontal = 15.dp, vertical = 9.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+        modifier.fillMaxSize().background(Color.Transparent)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("KOLEKSI PRIBADI", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("KOLEKSI PRIBADI", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 Text("Kenangan", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             }
             Surface(color = White, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Line)) {
@@ -2855,7 +2735,7 @@ private fun MemoriesScreen(
                     "${savedItems.size} tersimpan",
                     Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                     color = Muted,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -2867,14 +2747,14 @@ private fun MemoriesScreen(
                 onValueChange = { memoryQuery = it.take(60) },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 singleLine = true,
-                placeholder = { Text("Cari cerita atau tanggal…", fontSize = 11.sp) },
+                placeholder = { Text("Cari cerita atau tanggal…", fontSize = 12.sp) },
                 shape = RoundedCornerShape(13.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Ink,
                     unfocusedBorderColor = Line,
                     cursorColor = Ink
                 ),
-                textStyle = LocalTextStyle.current.copy(fontSize = 11.sp)
+                textStyle = LocalTextStyle.current.copy(fontSize = 12.sp)
             )
         }
 
@@ -2903,14 +2783,14 @@ private fun MemoriesScreen(
                 onValueChange = onDateChange,
                 modifier = Modifier.weight(1f).height(54.dp),
                 singleLine = true,
-                label = { Text("Tanggal", fontSize = 10.sp) },
+                label = { Text("Tanggal", fontSize = 12.sp) },
                 shape = RoundedCornerShape(13.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Ink,
                     unfocusedBorderColor = Line,
                     cursorColor = Ink
                 ),
-                textStyle = LocalTextStyle.current.copy(fontSize = 11.sp)
+                textStyle = LocalTextStyle.current.copy(fontSize = 12.sp)
             )
             OutlinedButton(
                 onClick = onChoosePhotos,
@@ -2921,7 +2801,7 @@ private fun MemoriesScreen(
             ) {
                 Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = null, tint = Ink, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (hasDraft) "${draftUris.size}/4 foto" else "Pilih foto", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (hasDraft) "${draftUris.size}/4 foto" else "Pilih foto", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -2936,42 +2816,74 @@ private fun MemoriesScreen(
                 disabledContentColor = Muted
             )
         ) {
-            Text(if (hasDraft) "Simpan kenangan" else "Pilih foto untuk mulai", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (hasDraft) "Simpan kenangan" else "Pilih foto untuk mulai", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (hasDraft) "PRATINJAU FOTO" else if (memoryQuery.isNotBlank()) "HASIL PENCARIAN" else "TERBARU",
                 color = Muted,
-                fontSize = 9.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.4.sp
             )
             Spacer(Modifier.weight(1f))
             if (hasDraft) {
-                Text("Belum disimpan", color = Muted, fontSize = 9.sp)
+                Text("Belum disimpan", color = Muted, fontSize = 12.sp)
             } else if (savedItems.isNotEmpty()) {
                 Text(
                     if (memoryQuery.isNotBlank()) "${filteredSavedItems.size} cocok" else "Pilih foto untuk album baru",
                     color = Muted,
-                    fontSize = 9.sp
+                    fontSize = 12.sp
                 )
             }
         }
 
-        Column(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            repeat(2) { rowIndex ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+        if (previewItems.isEmpty()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().height(190.dp),
+                color = White,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, Line)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    repeat(2) { columnIndex ->
-                        val index = rowIndex * 2 + columnIndex
-                        if (index < previewItems.size) {
-                            val item = previewItems[index]
+                    Surface(
+                        modifier = Modifier.size(54.dp),
+                        color = Color(0xFFF0F1F3),
+                        shape = CircleShape
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, tint = Ink, modifier = Modifier.size(25.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        if (memoryQuery.isNotBlank()) "Tidak ada hasil" else "Belum ada kenangan",
+                        color = Ink,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        if (memoryQuery.isNotBlank()) "Coba kata pencarian yang lain." else "Pilih foto dari galeri untuk mulai menyimpan momen.",
+                        color = Muted,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 17.sp
+                    )
+                }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                previewItems.chunked(2).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(150.dp),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        rowItems.forEach { item ->
                             MemoryPhotoCard(
                                 item = item,
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -2979,12 +2891,9 @@ private fun MemoriesScreen(
                                     if (hasDraft) onRemoveDraft(item.uri) else onDeleteSaved(item)
                                 }
                             )
-                        } else {
-                            MemoryEmptySlot(
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                                title = if (previewItems.isEmpty() && memoryQuery.isNotBlank()) "Tidak ditemukan" else if (previewItems.isEmpty()) "Ruang foto" else "Tambah foto",
-                                subtitle = if (previewItems.isEmpty() && memoryQuery.isNotBlank()) "Coba kata lain" else if (previewItems.isEmpty()) "Pilih hingga 4 foto" else "Slot kosong"
-                            )
+                        }
+                        if (rowItems.size == 1) {
+                            Spacer(Modifier.weight(1f))
                         }
                     }
                 }
@@ -2995,7 +2904,7 @@ private fun MemoriesScreen(
             "Foto dan cerita disimpan di perangkat ini.",
             modifier = Modifier.fillMaxWidth(),
             color = Muted,
-            fontSize = 9.sp,
+            fontSize = 12.sp,
             textAlign = TextAlign.Center
         )
     }
@@ -3044,7 +2953,7 @@ private fun MemoryPhotoCard(
                     Text(
                         item.date.ifBlank { "Tanpa tanggal" },
                         color = White,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
@@ -3052,7 +2961,7 @@ private fun MemoryPhotoCard(
                         Text(
                             item.story,
                             color = Color(0xFFEAE9E5),
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                             maxLines = 1
                         )
                     }
@@ -3088,8 +2997,8 @@ private fun MemoryEmptySlot(
         ) {
             Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, tint = Muted, modifier = Modifier.size(21.dp))
             Spacer(Modifier.height(5.dp))
-            Text(title, color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, color = Muted, fontSize = 9.sp)
+            Text(title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = Muted, fontSize = 12.sp)
         }
     }
 }

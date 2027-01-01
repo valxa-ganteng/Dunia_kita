@@ -36,7 +36,10 @@ gradle assembleDebug
 APK debug: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Peta OpenStreetMap
-Peta memakai Leaflet dan tile OpenStreetMap tanpa API key atau akun berbayar. Peta mendukung geser, zoom, dan penanda lokasi perangkat. Atribusi © OpenStreetMap contributors ditampilkan pada peta. WebView menggunakan cache standar dan User-Agent aplikasi; tidak mengirim Referer dari halaman native, tidak mengunduh tile massal, serta tidak menyediakan mode offline. Layanan tile publik gratis ini best-effort dan memiliki kapasitas serta kebijakan penggunaan.
+Peta memakai halaman embed OpenStreetMap langsung di WebView, tanpa Google Maps API key atau library peta pihak ketiga. Peta mendukung geser dan zoom, serta menampilkan penanda ketika lokasi perangkat diizinkan. Atribusi © OpenStreetMap contributors ditampilkan pada peta. WebView menggunakan cache standar dan User-Agent aplikasi; tidak mengirim Referer dari halaman native, tidak mengunduh tile massal, serta tidak menyediakan mode offline. Layanan tile publik gratis ini best-effort dan memiliki kapasitas serta kebijakan penggunaan.
+
+## Antarmuka
+Tampilan menggunakan palet putih, abu-abu, dan arang dengan ukuran teks yang diperbesar, navigasi bawah tetap, serta halaman Kenangan yang menampilkan satu keadaan kosong yang jelas sebelum foto ditambahkan.
 
 ## Catatan
 Versi ini adalah fondasi UI. Data masih contoh lokal dan belum tersambung ke server, akun, sinkronisasi, chat real-time, upload foto, atau pet bersama lintas perangkat. Fitur berbagi apa pun yang sensitif harus bersifat opsional, transparan, dan berdasarkan persetujuan semua pihak.
