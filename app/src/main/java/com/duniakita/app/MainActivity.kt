@@ -2630,12 +2630,18 @@ private fun MemoriesScreen(
     onSave: () -> Unit,
     onDeleteSaved: (MemoryEntry) -> Unit
 ) {
-    val previewItems = if (draftUris.isNotEmpty()) {
+    var memoryQuery by rememberSaveable { mutableStateOf("") }
+    val hasDraft = draftUris.isNotEmpty()
+    val filteredSavedItems = savedItems.filter { item ->
+        memoryQuery.isBlank() ||
+            item.story.contains(memoryQuery, ignoreCase = true) ||
+            item.date.contains(memoryQuery, ignoreCase = true)
+    }
+    val previewItems = if (hasDraft) {
         draftUris.take(4).map { MemoryEntry(it, story, date) }
     } else {
-        savedItems.take(4)
+        filteredSavedItems.take(4)
     }
-    val hasDraft = draftUris.isNotEmpty()
 
     Column(
         modifier.fillMaxSize().background(Color.Transparent).padding(horizontal = 15.dp, vertical = 9.dp),
@@ -2655,6 +2661,23 @@ private fun MemoriesScreen(
                     fontWeight = FontWeight.SemiBold
                 )
             }
+        }
+
+        if (savedItems.size > 4 && !hasDraft) {
+            OutlinedTextField(
+                value = memoryQuery,
+                onValueChange = { memoryQuery = it.take(60) },
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                singleLine = true,
+                placeholder = { Text("Cari cerita atau tanggal…", fontSize = 11.sp) },
+                shape = RoundedCornerShape(13.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Ink,
+                    unfocusedBorderColor = Line,
+                    cursorColor = Ink
+                ),
+                textStyle = LocalTextStyle.current.copy(fontSize = 11.sp)
+            )
         }
 
         OutlinedTextField(
@@ -2720,7 +2743,7 @@ private fun MemoriesScreen(
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (hasDraft) "PRATINJAU FOTO" else "TERBARU",
+                if (hasDraft) "PRATINJAU FOTO" else if (memoryQuery.isNotBlank()) "HASIL PENCARIAN" else "TERBARU",
                 color = Muted,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
@@ -2730,7 +2753,11 @@ private fun MemoriesScreen(
             if (hasDraft) {
                 Text("Belum disimpan", color = Muted, fontSize = 9.sp)
             } else if (savedItems.isNotEmpty()) {
-                Text("Pilih foto untuk album baru", color = Muted, fontSize = 9.sp)
+                Text(
+                    if (memoryQuery.isNotBlank()) "${filteredSavedItems.size} cocok" else "Pilih foto untuk album baru",
+                    color = Muted,
+                    fontSize = 9.sp
+                )
             }
         }
 
