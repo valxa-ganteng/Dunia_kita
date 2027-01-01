@@ -1654,8 +1654,7 @@ private fun MapScreen(
                             val mapHost = request.url.host.orEmpty()
                             if (!request.isForMainFrame &&
                                 (mapHost.contains("openstreetmap.org") ||
-                                    mapHost.contains("google.com") ||
-                                    mapHost.contains("googleapis.com"))
+                                    mapHost.contains("jsdelivr.net"))
                             ) {
                                 view.post {
                                     view.evaluateJavascript(
@@ -1696,8 +1695,7 @@ private fun MapScreen(
                             super.onReceivedHttpError(view, request, errorResponse)
                             val mapHost = request.url.host.orEmpty()
                             if ((mapHost.contains("openstreetmap.org") ||
-                                    mapHost.contains("google.com") ||
-                                    mapHost.contains("googleapis.com")) &&
+                                    mapHost.contains("jsdelivr.net")) &&
                                 errorResponse.statusCode >= 400
                             ) {
                                 view.post {
@@ -1710,110 +1708,181 @@ private fun MapScreen(
                         }
                     }
 
-                    val googleMapsEmbedApiKey = BuildConfig.GOOGLE_MAPS_EMBED_API_KEY.trim()
-                    val initialMapUrl = if (googleMapsEmbedApiKey.isNotBlank()) {
-                        "https://www.google.com/maps/embed/v1/view?key=${URLEncoder.encode(googleMapsEmbedApiKey, "UTF-8")}&center=-2.5489%2C118.0149&zoom=5&maptype=roadmap&language=id&region=ID"
-                    } else {
-                        // Keep a working map visible until the Google Maps Embed API key is configured.
-                        "https://www.openstreetmap.org/export/embed.html?bbox=107.51%2C-7.02%2C107.72%2C-6.82&layer=mapnik"
-                    }
+                    val initialMapUrl =
+                        "https://www.openstreetmap.org/export/embed.html?bbox=107.55%2C-6.96%2C107.69%2C-6.86&layer=mapnik"
                     loadDataWithBaseURL(
                         "https://www.openstreetmap.org/",
                         """
                         <!doctype html>
                         <html lang="id">
                         <head>
+                          <meta charset="utf-8">
                           <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-                          <meta name="referrer" content="strict-origin-when-cross-origin">
                           <style>
                             *{box-sizing:border-box}
-                            html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#eef0f2}
-                            #map-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#eef0f2}
-                            #map-message{position:absolute;z-index:2;left:14px;right:14px;bottom:14px;
+                            html,body{width:100%;height:100%;margin:0;padding:0;overflow:hidden;background:#edf0f2}
+                            #map,#map-fallback{position:absolute;inset:0;width:100%;height:100%;border:0}
+                            #map{z-index:1}
+                            #map-fallback{display:none;z-index:1;background:#edf0f2}
+                            #map-message{position:absolute;z-index:1000;left:14px;right:14px;bottom:14px;
                               display:flex;align-items:center;gap:10px;padding:12px 13px;border-radius:14px;
-                              background:rgba(255,255,255,.96);border:1px solid #e4e6e8;
+                              background:rgba(255,255,255,.97);border:1px solid #e4e6e8;
                               color:#30343a;font:12px Arial,sans-serif;box-shadow:0 4px 18px rgba(20,24,28,.10)}
                             #map-message[hidden]{display:none}
                             #retry{margin-left:auto;border:0;border-radius:10px;padding:9px 11px;
                               background:#202124;color:#fff;font-size:11px;font-weight:600;white-space:nowrap}
-                            .dot{width:7px;height:7px;border-radius:50%;background:#77838e;flex:none}
+                            .leaflet-control-attribution{font-size:10px!important}
+                            .dk-user-dot{width:18px;height:18px;border:3px solid #fff;border-radius:50%;
+                              background:#2879e8;box-shadow:0 1px 7px rgba(0,0,0,.35)}
                           </style>
                         </head>
                         <body>
-                          <iframe id="map-frame" title="Peta interaktif Dunia Kita"
-                            src="$initialMapUrl"
-                            loading="eager"
-                            referrerpolicy="strict-origin-when-cross-origin"
-                            allowfullscreen></iframe>
+                          <div id="map" aria-label="Peta interaktif OpenStreetMap"></div>
+                          <iframe id="map-fallback" title="Peta OpenStreetMap cadangan"
+                            src="$initialMapUrl" loading="eager" allowfullscreen></iframe>
                           <div id="map-message">
-                            <span class="dot"></span>
                             <span id="map-message-text">Memuat peta…</span>
-                            <button id="retry" onclick="retryMap()">Muat ulang</button>
+                            <button id="retry" onclick="retryMap()">Coba lagi</button>
                           </div>
                           <script>
-                            const frame=document.getElementById('map-frame');
+                            const mapElement=document.getElementById('map');
+                            const fallbackFrame=document.getElementById('map-fallback');
                             const message=document.getElementById('map-message');
                             const messageText=document.getElementById('map-message-text');
-                            const googleMapsKey=${JSONObject.quote(googleMapsEmbedApiKey)};
+                            let map=null;
+                            let tiles=null;
+                            let userMarker=null;
+                            let accuracyCircle=null;
+                            let loadedTiles=0;
                             let loadingTimer=null;
-                            let loadCheckTimer=null;
+                            let pendingLocation=null;
 
-                            function showMapMessage(text){
+                            function showMessage(text){
                               messageText.textContent=text;
                               message.hidden=false;
                             }
-                            function startLoading(){
-                              message.hidden=false;
-                              messageText.textContent='Memuat peta…';
+                            function hideMessage(){
                               if(loadingTimer) clearTimeout(loadingTimer);
-                              if(loadCheckTimer) clearTimeout(loadCheckTimer);
-                              loadingTimer=setTimeout(()=>{
-                                showMapMessage('Peta belum merespons. Periksa koneksi dan pengaturan API key.');
-                              },18000);
+                              message.hidden=true;
                             }
-                            frame.addEventListener('load',()=>{
-                              if(loadingTimer) clearTimeout(loadingTimer);
-                              // Give WebView time to report HTTP/API errors before hiding the loading layer.
-                              if(loadCheckTimer) clearTimeout(loadCheckTimer);
-                              loadCheckTimer=setTimeout(()=>{
-                                if(messageText.textContent==='Memuat peta…') message.hidden=true;
-                              },1200);
+                            function useFallback(reason){
+                              mapElement.style.display='none';
+                              fallbackFrame.style.display='block';
+                              showMessage(reason || 'Menampilkan peta OpenStreetMap cadangan.');
+                            }
+                            fallbackFrame.addEventListener('load',()=>{
+                              if(fallbackFrame.style.display==='block'){
+                                showMessage('Peta cadangan siap. © OpenStreetMap contributors');
+                                setTimeout(()=>{message.hidden=true;},2400);
+                              }
                             });
-                            function retryMap(){
-                              startLoading();
-                              const current=frame.src;
-                              frame.src='about:blank';
-                              setTimeout(()=>{frame.src=current;},120);
+
+                            function updateFallbackLocation(lat,lon){
+                              const dLat=0.045;
+                              const dLon=0.055;
+                              const bounds=[lon-dLon,lat-dLat,lon+dLon,lat+dLat].join('%2C');
+                              fallbackFrame.src='https://www.openstreetmap.org/export/embed.html?bbox='+
+                                bounds+'&layer=mapnik&marker='+encodeURIComponent(lat+','+lon);
                             }
-                            window.dkShowMapError=function(){
-                              if(loadingTimer) clearTimeout(loadingTimer);
-                              if(loadCheckTimer) clearTimeout(loadCheckTimer);
-                              showMapMessage('Peta gagal dimuat. Periksa koneksi dan API key, lalu coba lagi.');
-                            };
-                            window.dkSetUserLocation=function(lat,lon){
-                              startLoading();
-                              if(googleMapsKey){
-                                frame.src='https://www.google.com/maps/embed/v1/view?key='+
-                                  encodeURIComponent(googleMapsKey)+'&center='+encodeURIComponent(lat+','+lon)+
-                                  '&zoom=16&maptype=roadmap&language=id&region=ID';
+                            function setUserLocation(lat,lon){
+                              const latitude=Number(lat);
+                              const longitude=Number(lon);
+                              if(!Number.isFinite(latitude)||!Number.isFinite(longitude)) return;
+                              pendingLocation=[latitude,longitude];
+                              if(!map){
+                                updateFallbackLocation(latitude,longitude);
+                                return;
+                              }
+                              const point=[latitude,longitude];
+                              if(!userMarker){
+                                userMarker=L.marker(point,{
+                                  title:'Lokasi perangkat',
+                                  keyboard:false,
+                                  icon:L.divIcon({
+                                    className:'',
+                                    html:'<div class="dk-user-dot"></div>',
+                                    iconSize:[18,18],
+                                    iconAnchor:[9,9]
+                                  })
+                                }).addTo(map).bindPopup('Lokasi perangkat');
+                                accuracyCircle=L.circle(point,{
+                                  radius:35,
+                                  color:'#2879e8',
+                                  weight:1,
+                                  opacity:.5,
+                                  fillColor:'#2879e8',
+                                  fillOpacity:.08
+                                }).addTo(map);
                               }else{
-                                const padLat=0.045;
-                                const padLon=0.055;
-                                const left=lon-padLon;
-                                const bottom=lat-padLat;
-                                const right=lon+padLon;
-                                const top=lat+padLat;
-                                const bbox=[left,bottom,right,top].join('%2C');
-                                const marker=encodeURIComponent(String(lat)+','+String(lon));
-                                frame.src='https://www.openstreetmap.org/export/embed.html?bbox='+
-                                  bbox+'&layer=mapnik&marker='+marker;
+                                userMarker.setLatLng(point);
+                                accuracyCircle.setLatLng(point);
+                              }
+                              map.setView(point,16,{animate:true});
+                              userMarker.openPopup();
+                            }
+
+                            window.dkSetUserLocation=setUserLocation;
+                            window.dkShowMapError=function(){
+                              if(loadedTiles===0) showMessage('Peta belum berhasil dimuat. Periksa koneksi lalu coba lagi.');
+                            };
+                            window.dkResize=function(){
+                              if(map) setTimeout(()=>map.invalidateSize(),100);
+                            };
+                            function retryMap(){
+                              if(map&&tiles){
+                                loadedTiles=0;
+                                showMessage('Memuat ulang peta…');
+                                tiles.redraw();
+                                loadingTimer=setTimeout(()=>{
+                                  if(loadedTiles===0) showMessage('Peta belum merespons. Periksa koneksi internet.');
+                                },16000);
+                              }else{
+                                window.location.reload();
+                              }
+                            }
+
+                            const css=document.createElement('link');
+                            css.rel='stylesheet';
+                            css.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';
+                            css.onerror=()=>useFallback('Peta interaktif tidak tersedia. Menampilkan peta cadangan.');
+                            document.head.appendChild(css);
+                            const script=document.createElement('script');
+                            script.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+                            script.onerror=()=>useFallback('Peta interaktif tidak tersedia. Menampilkan peta cadangan.');
+                            script.onload=()=>{
+                              if(!window.L){useFallback('Komponen peta gagal dimuat.');return;}
+                              try{
+                                map=L.map('map',{
+                                  zoomControl:false,
+                                  attributionControl:true,
+                                  preferCanvas:true
+                                }).setView([-6.9175,107.6191],12);
+                                L.control.zoom({position:'bottomright'}).addTo(map);
+                                tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+                                  maxZoom:19,
+                                  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                                  updateWhenIdle:true,
+                                  keepBuffer:2
+                                }).addTo(map);
+                                tiles.on('tileload',()=>{
+                                  loadedTiles+=1;
+                                  hideMessage();
+                                });
+                                tiles.on('tileerror',()=>{
+                                  if(loadedTiles===0) showMessage('Sebagian peta belum termuat. Periksa koneksi internet.');
+                                });
+                                loadingTimer=setTimeout(()=>{
+                                  if(loadedTiles===0) showMessage('Peta belum merespons. Coba muat ulang.');
+                                },18000);
+                                setTimeout(()=>map.invalidateSize(),250);
+                                if(pendingLocation) setUserLocation(pendingLocation[0],pendingLocation[1]);
+                                if(window.dkPendingLocation) setUserLocation(window.dkPendingLocation[0],window.dkPendingLocation[1]);
+                              }catch(error){
+                                useFallback('Peta interaktif mengalami gangguan. Menampilkan peta cadangan.');
                               }
                             };
-                            window.dkResize=function(){};
-                            startLoading();
-                            if(window.dkPendingLocation){
-                              window.dkSetUserLocation(window.dkPendingLocation[0],window.dkPendingLocation[1]);
-                            }
+                            document.head.appendChild(script);
+                            if(window.dkPendingLocation) pendingLocation=window.dkPendingLocation;
                           </script>
                         </body>
                         </html>
