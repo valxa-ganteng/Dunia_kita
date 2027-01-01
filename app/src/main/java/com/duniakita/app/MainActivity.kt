@@ -952,6 +952,7 @@ private fun DuniaKitaApp() {
     var locationMessage by rememberSaveable { mutableStateOf("Lokasi belum diaktifkan.") }
     var savedMemories by remember { mutableStateOf(loadSavedMemories(context)) }
     var specialDates by remember { mutableStateOf(loadSpecialDates(context)) }
+    var specialDateRemindersEnabled by remember { mutableStateOf(SpecialDateReminderScheduler.isEnabled(context)) }
     var showSpecialDates by rememberSaveable { mutableStateOf(false) }
     var draftPhotoUris by remember { mutableStateOf<List<String>>(emptyList()) }
     var memoryStory by rememberSaveable { mutableStateOf("") }
@@ -1007,6 +1008,12 @@ private fun DuniaKitaApp() {
             locationMessage = "Izin lokasi tidak diberikan. Peta tetap bisa digunakan."
         }
     }
+    val specialDateReminderPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        specialDateRemindersEnabled = granted
+        SpecialDateReminderScheduler.setEnabled(context, granted)
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ ->
@@ -1038,6 +1045,7 @@ private fun DuniaKitaApp() {
     LaunchedEffect(entered) {
         if (entered) {
             ensureNotificationChannel(context)
+            SpecialDateReminderScheduler.schedule(context)
             val permissionPrefs = context.getSharedPreferences("dunia_kita_permissions", Context.MODE_PRIVATE)
             if (!permissionPrefs.getBoolean("first_run_permission_flow_done", false)) {
                 permissionPrefs.edit().putBoolean("first_run_permission_flow_done", true).apply()
@@ -1470,13 +1478,26 @@ private fun DuniaKitaApp() {
             SpecialDatesDialog(
                 items = specialDates,
                 onDismiss = { showSpecialDates = false },
+                remindersEnabled = specialDateRemindersEnabled,
+                onRemindersChange = { enabled ->
+                    val notificationGranted = Build.VERSION.SDK_INT < 33 ||
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                    if (enabled && !notificationGranted) {
+                        specialDateReminderPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        specialDateRemindersEnabled = enabled
+                        SpecialDateReminderScheduler.setEnabled(context, enabled)
+                    }
+                },
                 onAdd = { entry ->
                     specialDates = (specialDates + entry).sortedBy { daysUntilNextSpecialDate(it.dateMillis) }
                     persistSpecialDates(context, specialDates)
+                    SpecialDateReminderScheduler.schedule(context)
                 },
                 onDelete = { entry ->
                     specialDates = specialDates.filterNot { it == entry }
                     persistSpecialDates(context, specialDates)
+                    SpecialDateReminderScheduler.schedule(context)
                 }
             )
         }
@@ -1866,6 +1887,8 @@ private fun MoreScreen(
 private fun SpecialDatesDialog(
     items: List<SpecialDateEntry>,
     onDismiss: () -> Unit,
+    remindersEnabled: Boolean,
+    onRemindersChange: (Boolean) -> Unit,
     onAdd: (SpecialDateEntry) -> Unit,
     onDelete: (SpecialDateEntry) -> Unit
 ) {
@@ -1890,6 +1913,28 @@ private fun SpecialDatesDialog(
                         Text("Simpan momen yang ingin kalian ingat.", color = Muted, fontSize = 10.sp)
                     }
                     TextButton(onClick = onDismiss) { Text("Tutup", color = Muted) }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Canvas)
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Pengingat otomatis", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Sekitar 09.00, sehari sebelum dan hari-H", color = Muted, fontSize = 9.sp)
+                    }
+                    Switch(
+                        checked = remindersEnabled,
+                        onCheckedChange = onRemindersChange,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = White,
+                            checkedTrackColor = Ink,
+                            uncheckedThumbColor = White,
+                            uncheckedTrackColor = Muted.copy(alpha = 0.45f)
+                        )
+                    )
                 }
                 OutlinedTextField(
                     value = title,
